@@ -1,38 +1,34 @@
 "use client";
 import Link from "next/link";
-import { obtenerUsuarioPorCorreo, obtenerUsuarioPorRun, crearUsuario } from "@/data/usuarios";
 import { limpiarRun } from "@/lib/validaciones";
-import { iniciarSesion } from "@/data/sesion";
+import { registrarCliente, iniciarSesion, rutaDeVuelta } from "@/data/auth";
 import FormularioRegistro from "@/components/tienda/FormularioRegistro";
 
 export default function Registro() {
+  // Devuelve null si todo resultó, o el error del backend para mostrarlo en el formulario
   async function registrar(datos) {
-    if ((await obtenerUsuarioPorCorreo(datos.correo)) !== null) {
-      return "Ya existe una cuenta con ese correo.";
-    }
-    const run = limpiarRun(datos.run);
-    if ((await obtenerUsuarioPorRun(run)) !== null) {
-      return "Ya existe una cuenta con ese RUN.";
-    }
-
-    const creado = await crearUsuario({
-      run: run,
+    // El backend revisa que el correo y el RUN no estén repetidos (responde 409 con el mensaje)
+    const resultado = await registrarCliente({
+      run: limpiarRun(datos.run),
       nombre: datos.nombre,
       apellidos: datos.apellidos,
-      correo: datos.correo,
+      correo: datos.correo.trim().toLowerCase(),
       clave: datos.clave,
-      fechaNacimiento: datos.fechaNacimiento,
+      fechaNacimiento: datos.fechaNacimiento === "" ? null : datos.fechaNacimiento,
       region: datos.region,
       comuna: datos.comuna,
       direccion: datos.direccion,
-      tipo: "Cliente",
     });
-    if (creado === null) {
-      return "No se pudo crear la cuenta. Intenta de nuevo.";
+    if (!resultado.ok) {
+      return resultado;
     }
-    await iniciarSesion(datos.correo, datos.clave);
-    window.location.href = "/";
-    return "";
+    const login = await iniciarSesion(datos.correo, datos.clave);
+    if (!login.ok) {
+      return login;
+    }
+    const volver = rutaDeVuelta(new URLSearchParams(window.location.search).get("volver"));
+    window.location.href = volver !== null ? volver : "/";
+    return null;
   }
 
   return (

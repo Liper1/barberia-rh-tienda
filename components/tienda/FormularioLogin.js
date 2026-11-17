@@ -23,12 +23,9 @@ export default function FormularioLogin({ onEntrar }) {
       setError("Ingresa tu contraseña.");
       return;
     }
-    const correcto = await onEntrar(datos.correo, datos.clave);
-    if (!correcto) {
-      setError("Correo o contraseña incorrectos.");
-      return;
-    }
-    setError("");
+    // onEntrar devuelve "" si el login resultó, o el mensaje de error del backend
+    const mensaje = await onEntrar(datos.correo, datos.clave);
+    setError(mensaje || "");
   }
 
   return (

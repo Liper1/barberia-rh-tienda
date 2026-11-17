@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { validarRegistro } from "@/lib/validaciones";
+import { textoDelError, erroresPorCampo } from "@/data/api";
 import Campo from "./Campo";
 import Boton from "./Boton";
 import MensajeError from "./MensajeError";
@@ -35,7 +36,12 @@ export default function FormularioRegistro({ onRegistrar }) {
     const nuevosErrores = validarRegistro(datos);
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length === 0) {
-      setMensaje(await onRegistrar(datos));
+      // onRegistrar devuelve null si resultó, o el error del backend ({ mensaje, errores })
+      const error = await onRegistrar(datos);
+      if (error) {
+        setMensaje(textoDelError(error));
+        setErrores(erroresPorCampo(error));
+      }
     }
   }
 

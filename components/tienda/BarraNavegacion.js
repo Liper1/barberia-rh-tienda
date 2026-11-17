@@ -5,7 +5,7 @@ import { obtenerCategorias } from "@/data/categorias";
 import { obtenerCarrito, calcularTotal, contarUnidades } from "@/data/carrito";
 import { obtenerSesion, cerrarSesion, puedeEntrarAlPanel } from "@/data/sesion";
 import { formatearPrecio } from "@/lib/validaciones";
-import { apiDisponible } from "@/data/api";
+import { apiDisponible, URL_API } from "@/data/api";
 
 export default function BarraNavegacion() {
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -44,8 +44,8 @@ export default function BarraNavegacion() {
     setCategoriasAbiertas(false);
   }
 
-  async function salir() {
-    await cerrarSesion();
+  function salir() {
+    cerrarSesion();
     window.location.href = "/";
   }
 
@@ -64,7 +64,7 @@ export default function BarraNavegacion() {
     <>
       {sinApi && (
         <div className="alert alert-danger rounded-0 mb-0 text-center" role="alert">
-          No se pudo conectar con la API. Revisa que esté corriendo <strong>npm run api</strong>.
+          No se pudo conectar con el backend ({URL_API}). Revisa que esté corriendo el proyecto <strong>barberia-rh-backend</strong>.
         </div>
       )}
       <nav className="navbar navbar-expand-xl barra-tienda sticky-top" data-bs-theme="dark">
