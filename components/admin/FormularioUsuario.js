@@ -1,34 +1,38 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Campo from "@/components/tienda/Campo";
 import Boton from "@/components/tienda/Boton";
+import { textoDelError, erroresPorCampo } from "@/data/api";
+import MensajeError from "@/components/tienda/MensajeError";
 import { validarRut, validarCorreo, validarClave, limpiarRun } from "@/lib/validaciones";
 import { regiones, comunasDeRegion } from "@/data/regiones";
-import { obtenerUsuarios } from "@/data/usuarios";
 
+// Al editar, el backend no devuelve la clave: si se deja vacía, se mantiene la actual
 export default function FormularioUsuario({ usuarioInicial, onGuardar, permitirCambiarTipo }) {
+  const editando = usuarioInicial ? true : false;
   const [datos, setDatos] = useState({
     run: usuarioInicial ? usuarioInicial.run : "",
     nombre: usuarioInicial ? usuarioInicial.nombre : "",
     apellidos: usuarioInicial ? usuarioInicial.apellidos : "",
     correo: usuarioInicial ? usuarioInicial.correo : "",
-    clave: usuarioInicial ? usuarioInicial.clave : "",
+    clave: "",
     tipo: usuarioInicial ? usuarioInicial.tipo : "Cliente",
-    fechaNacimiento: usuarioInicial ? usuarioInicial.fechaNacimiento : "",
+    fechaNacimiento: usuarioInicial && usuarioInicial.fechaNacimiento ? usuarioInicial.fechaNacimiento : "",
     region: usuarioInicial ? usuarioInicial.region : "",
     comuna: usuarioInicial ? usuarioInicial.comuna : "",
     direccion: usuarioInicial ? usuarioInicial.direccion : "",
   });
   const [errores, setErrores] = useState({});
-  const [usuarios, setUsuarios] = useState([]);
+  const [mensaje, setMensaje] = useState("");
 
-  useEffect(() => {
-    async function cargarDatos() {
-      setUsuarios(await obtenerUsuarios());
+  // onGuardar devuelve null si resultó, o el error del backend ({ mensaje, errores })
+  function mostrarError(error) {
+    if (error) {
+      setMensaje(textoDelError(error));
+      setErrores(erroresPorCampo(error));
     }
-    cargarDatos();
-  }, []);
+  }
 
   function cambiar(nombre, valor) {
     if (nombre === "region") {
@@ -60,49 +64,41 @@ export default function FormularioUsuario({ usuarioInicial, onGuardar, permitirC
     if (!validarRut(datos.run)) nuevos.run = "El RUN no es válido. Escríbelo sin puntos ni guion, por ejemplo 1901102K.";
     if (datos.nombre.trim() === "") nuevos.nombre = "El nombre es obligatorio.";
     if (datos.apellidos.trim() === "") nuevos.apellidos = "Los apellidos son obligatorios.";
-    if (!validarCorreo(datos.correo)) {
-      nuevos.correo = "Solo se aceptan correos @duoc.cl, @profesor.duoc.cl o @gmail.com.";
-    } else {
-      let repetido = false;
-      usuarios.forEach((otro) => {
-        if (otro.correo.toLowerCase() === datos.correo.trim().toLowerCase() && (!usuarioInicial || otro.id !== usuarioInicial.id)) {
-          repetido = true;
-        }
-      });
-      if (repetido) {
-        nuevos.correo = "Ya existe un usuario con ese correo.";
-      }
-    }
-    if (!validarClave(datos.clave)) nuevos.clave = "La contraseña debe tener entre 4 y 10 caracteres.";
+    // El correo repetido lo revisa el backend (responde 409 con el mensaje)
+    if (!validarCorreo(datos.correo)) nuevos.correo = "Solo se aceptan correos @duoc.cl, @profesor.duoc.cl o @gmail.com.";
+    const claveVaciaAlEditar = editando && datos.clave === "";
+    if (!claveVaciaAlEditar && !validarClave(datos.clave)) nuevos.clave = "La contraseña debe tener entre 4 y 10 caracteres.";
     if (datos.region === "") nuevos.region = "Selecciona una región.";
     if (datos.comuna === "") nuevos.comuna = "Selecciona una comuna.";
     if (datos.direccion.trim() === "") nuevos.direccion = "La dirección es obligatoria.";
     return nuevos;
   }
 
-  function guardar(e) {
+  async function guardar(e) {
     e.preventDefault();
     const nuevos = validar();
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
       return;
     }
-    onGuardar({
+    const error = await onGuardar({
       run: limpiarRun(datos.run),
       nombre: datos.nombre.trim(),
       apellidos: datos.apellidos.trim(),
       correo: datos.correo.trim().toLowerCase(),
       clave: datos.clave,
       tipo: datos.tipo,
-      fechaNacimiento: datos.fechaNacimiento,
+      fechaNacimiento: datos.fechaNacimiento === "" ? null : datos.fechaNacimiento,
       region: datos.region,
       comuna: datos.comuna,
       direccion: datos.direccion.trim(),
     });
+    mostrarError(error);
   }
 
   return (
     <form onSubmit={guardar} noValidate>
+      <MensajeError mensaje={mensaje} />
       <div className="row">
         <div className="col-md-6">
           <Campo etiqueta="RUN" nombre="run" valor={datos.run} onChange={cambiar} error={errores.run} placeholder="1901102K" />
@@ -121,7 +117,14 @@ export default function FormularioUsuario({ usuarioInicial, onGuardar, permitirC
       </div>
       <div className="row">
         <div className="col-md-6">
-          <Campo etiqueta="Contraseña" nombre="clave" tipo="password" valor={datos.clave} onChange={cambiar} error={errores.clave} />
+          <Campo
+            etiqueta={editando ? "Contraseña nueva (vacía = no cambiarla)" : "Contraseña"}
+            nombre="clave"
+            tipo="password"
+            valor={datos.clave}
+            onChange={cambiar}
+            error={errores.clave}
+          />
         </div>
         <div className="col-md-6">
           <Campo

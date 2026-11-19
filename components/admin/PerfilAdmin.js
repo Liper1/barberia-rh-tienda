@@ -25,12 +25,15 @@ export default function PerfilAdmin() {
   }
 
   async function guardar(datos) {
-    const actualizado = await actualizarUsuario(usuario.id, datos);
-    if (actualizado !== null) {
-      await actualizarSesionDeUsuario(actualizado);
+    const resultado = await actualizarUsuario(usuario.id, datos);
+    if (!resultado.ok) {
+      setMensaje("");
+      return resultado;
     }
-    setUsuario(await obtenerUsuarioPorId(usuario.id));
+    actualizarSesionDeUsuario(resultado.datos);
+    setUsuario(resultado.datos);
     setMensaje("Tus datos se guardaron correctamente.");
+    return null;
   }
 
   return (

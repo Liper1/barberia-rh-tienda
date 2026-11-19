@@ -1,4 +1,4 @@
-import { leer, enviar, leerLista } from "./api";
+import { leer, pedir, leerLista } from "./api";
 
 export async function obtenerProductos() {
   return await leerLista("productos");
@@ -8,17 +8,18 @@ export async function obtenerProductoPorId(id) {
   return await leer("productos/" + id);
 }
 
+// crear, actualizar y eliminar devuelven { ok, estado, datos, mensaje, errores } (ver data/api.js)
 export async function crearProducto(datos) {
-  return await enviar("productos", "POST", datos);
+  return await pedir("productos", "POST", datos);
 }
 
+// PUT: se envía el servicio completo
 export async function actualizarProducto(id, datos) {
-  return await enviar("productos/" + id, "PATCH", datos);
+  return await pedir("productos/" + id, "PUT", datos);
 }
 
 export async function eliminarProducto(id) {
-  const eliminado = await enviar("productos/" + id, "DELETE");
-  return eliminado !== null;
+  return await pedir("productos/" + id, "DELETE");
 }
 
 export async function obtenerProductosPorCategoria(nombreCategoria) {

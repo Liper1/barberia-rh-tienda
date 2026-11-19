@@ -1,4 +1,6 @@
-import { leer, enviar, leerLista } from "./api";
+import { leer, pedir, leerLista } from "./api";
+
+// El backend nunca devuelve la clave de los usuarios
 
 export async function obtenerUsuarios() {
   return await leerLista("usuarios");
@@ -8,38 +10,16 @@ export async function obtenerUsuarioPorId(id) {
   return await leer("usuarios/" + id);
 }
 
-export async function obtenerUsuarioPorCorreo(correo) {
-  const buscado = correo.trim().toLowerCase();
-  const usuarios = await obtenerUsuarios();
-  let encontrado = null;
-  usuarios.forEach((usuario) => {
-    if (usuario.correo.toLowerCase() === buscado) {
-      encontrado = usuario;
-    }
-  });
-  return encontrado;
-}
-
-export async function obtenerUsuarioPorRun(run) {
-  const usuarios = await obtenerUsuarios();
-  let encontrado = null;
-  usuarios.forEach((usuario) => {
-    if (usuario.run === run) {
-      encontrado = usuario;
-    }
-  });
-  return encontrado;
-}
-
+// crear, actualizar y eliminar devuelven { ok, estado, datos, mensaje, errores } (ver data/api.js)
 export async function crearUsuario(datos) {
-  return await enviar("usuarios", "POST", datos);
+  return await pedir("usuarios", "POST", datos);
 }
 
+// PUT con el usuario completo. Si la clave va vacía, el backend mantiene la actual.
 export async function actualizarUsuario(id, datos) {
-  return await enviar("usuarios/" + id, "PATCH", datos);
+  return await pedir("usuarios/" + id, "PUT", datos);
 }
 
 export async function eliminarUsuario(id) {
-  const eliminado = await enviar("usuarios/" + id, "DELETE");
-  return eliminado !== null;
+  return await pedir("usuarios/" + id, "DELETE");
 }

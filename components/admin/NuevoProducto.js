@@ -2,35 +2,33 @@
 import { useEffect, useState } from "react";
 import { crearProducto } from "@/data/productos";
 import { obtenerCategorias } from "@/data/categorias";
-import { obtenerSesion } from "@/data/sesion";
 import FormularioProducto from "./FormularioProducto";
-import SinPermiso from "./SinPermiso";
 
 export default function NuevoProducto() {
-  const [sesion, setSesion] = useState(null);
   const [categorias, setCategorias] = useState(null);
 
   useEffect(() => {
     async function cargarDatos() {
-      setSesion(await obtenerSesion());
       setCategorias(await obtenerCategorias());
     }
     cargarDatos();
   }, []);
 
-  if (sesion === null || categorias === null) {
+  if (categorias === null) {
     return <p>Cargando…</p>;
-  }
-  if (sesion.tipo === "Vendedor") {
-    return <SinPermiso />;
   }
   if (categorias.length === 0) {
     return <p>Primero debes crear una categoría.</p>;
   }
 
+  // Devuelve el error del backend para mostrarlo en el formulario, o vuelve a la lista
   async function guardar(datos) {
-    await crearProducto(datos);
+    const resultado = await crearProducto(datos);
+    if (!resultado.ok) {
+      return resultado;
+    }
     window.location.href = "/admin/productos?aviso=producto-creado";
+    return null;
   }
 
   return (

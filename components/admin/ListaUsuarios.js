@@ -10,6 +10,7 @@ export default function ListaUsuarios() {
   const [usuarios, setUsuarios] = useState([]);
   const [filtroTipo, setFiltroTipo] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [esError, setEsError] = useState(false);
 
   useEffect(() => {
     async function cargarDatos() {
@@ -23,8 +24,15 @@ export default function ListaUsuarios() {
     if (!window.confirm("¿Seguro que quieres eliminar a " + usuario.nombre + " " + usuario.apellidos + "?")) {
       return;
     }
-    await eliminarUsuario(usuario.id);
+    const resultado = await eliminarUsuario(usuario.id);
+    if (!resultado.ok) {
+      // Por ejemplo 409: el usuario tiene boletas
+      setEsError(true);
+      setMensaje(resultado.mensaje);
+      return;
+    }
     setUsuarios(await obtenerUsuarios());
+    setEsError(false);
     setMensaje("Usuario eliminado: " + usuario.nombre + " " + usuario.apellidos + ".");
   }
 
@@ -73,7 +81,7 @@ export default function ListaUsuarios() {
         </Link>
       </div>
       {mensaje && (
-        <div className="alert alert-success" role="alert">
+        <div className={"alert " + (esError ? "alert-danger" : "alert-success")} role="alert">
           {mensaje}
         </div>
       )}

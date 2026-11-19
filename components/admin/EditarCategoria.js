@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerCategoriaPorId, actualizarCategoria } from "@/data/categorias";
-import { obtenerProductosPorCategoria, actualizarProducto } from "@/data/productos";
 import FormularioCategoria from "./FormularioCategoria";
 
 export default function EditarCategoria({ id }) {
@@ -29,15 +28,14 @@ export default function EditarCategoria({ id }) {
     );
   }
 
+  // Los servicios guardan la categoría por id en el backend: al renombrarla no hay que tocarlos
   async function guardar(datos) {
-    if (datos.nombre !== categoria.nombre) {
-      const productos = await obtenerProductosPorCategoria(categoria.nombre);
-      for (let i = 0; i < productos.length; i++) {
-        await actualizarProducto(productos[i].id, { categoria: datos.nombre });
-      }
+    const resultado = await actualizarCategoria(categoria.id, datos);
+    if (!resultado.ok) {
+      return resultado;
     }
-    await actualizarCategoria(categoria.id, datos);
     window.location.href = "/admin/categorias?aviso=categoria-editada";
+    return null;
   }
 
   return (

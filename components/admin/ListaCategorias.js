@@ -37,7 +37,12 @@ export default function ListaCategorias() {
     if (!window.confirm("¿Seguro que quieres eliminar la categoría " + categoria.nombre + "?")) {
       return;
     }
-    await eliminarCategoria(categoria.id);
+    const resultado = await eliminarCategoria(categoria.id);
+    if (!resultado.ok) {
+      setEsError(true);
+      setMensaje(resultado.mensaje);
+      return;
+    }
     setCategorias(await obtenerCategorias());
     setEsError(false);
     setMensaje("Categoría eliminada: " + categoria.nombre + ".");

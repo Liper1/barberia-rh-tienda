@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import Campo from "@/components/tienda/Campo";
 import Boton from "@/components/tienda/Boton";
+import { textoDelError, erroresPorCampo } from "@/data/api";
+import MensajeError from "@/components/tienda/MensajeError";
 import { IMAGENES } from "./imagenes";
 
 export default function FormularioCategoria({ categoriaInicial, onGuardar }) {
@@ -12,6 +14,15 @@ export default function FormularioCategoria({ categoriaInicial, onGuardar }) {
     imagen: categoriaInicial ? categoriaInicial.imagen : IMAGENES[0].ruta,
   });
   const [errores, setErrores] = useState({});
+  const [mensaje, setMensaje] = useState("");
+
+  // onGuardar devuelve null si resultó, o el error del backend ({ mensaje, errores })
+  function mostrarError(error) {
+    if (error) {
+      setMensaje(textoDelError(error));
+      setErrores(erroresPorCampo(error));
+    }
+  }
 
   function cambiar(nombre, valor) {
     setDatos({ ...datos, [nombre]: valor });
@@ -26,7 +37,7 @@ export default function FormularioCategoria({ categoriaInicial, onGuardar }) {
     );
   });
 
-  function guardar(e) {
+  async function guardar(e) {
     e.preventDefault();
     const nuevosErrores = {};
     if (datos.nombre.trim() === "") {
@@ -36,11 +47,12 @@ export default function FormularioCategoria({ categoriaInicial, onGuardar }) {
     if (Object.keys(nuevosErrores).length > 0) {
       return;
     }
-    onGuardar({ nombre: datos.nombre.trim(), descripcion: datos.descripcion.trim(), imagen: datos.imagen });
+    mostrarError(await onGuardar({ nombre: datos.nombre.trim(), descripcion: (datos.descripcion || "").trim(), imagen: datos.imagen }));
   }
 
   return (
     <form onSubmit={guardar} noValidate>
+      <MensajeError mensaje={mensaje} />
       <Campo etiqueta="Nombre" nombre="nombre" valor={datos.nombre} onChange={cambiar} error={errores.nombre} />
       <Campo etiqueta="Descripción" nombre="descripcion" valor={datos.descripcion} onChange={cambiar} error={errores.descripcion} />
       <div className="mb-3">

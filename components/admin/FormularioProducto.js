@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import Campo from "@/components/tienda/Campo";
 import Boton from "@/components/tienda/Boton";
+import { textoDelError, erroresPorCampo } from "@/data/api";
+import MensajeError from "@/components/tienda/MensajeError";
 import { IMAGENES } from "./imagenes";
 
 function aTexto(valor) {
@@ -75,7 +77,7 @@ export default function FormularioProducto({ productoInicial, categorias, onGuar
     duracion: productoInicial ? aTexto(productoInicial.duracion) : "30",
     codigo: productoInicial ? productoInicial.codigo : "",
     nombre: productoInicial ? productoInicial.nombre : "",
-    descripcion: productoInicial ? productoInicial.descripcion : "",
+    descripcion: productoInicial ? aTexto(productoInicial.descripcion) : "",
     precio: productoInicial ? aTexto(productoInicial.precio) : "",
     precioOferta: productoInicial ? aTexto(productoInicial.precioOferta) : "",
     stock: productoInicial ? aTexto(productoInicial.stock) : "",
@@ -84,6 +86,15 @@ export default function FormularioProducto({ productoInicial, categorias, onGuar
     imagen: productoInicial ? productoInicial.imagen : IMAGENES[0].ruta,
   });
   const [errores, setErrores] = useState({});
+  const [mensaje, setMensaje] = useState("");
+
+  // onGuardar devuelve null si resultó, o el error del backend ({ mensaje, errores })
+  function mostrarError(error) {
+    if (error) {
+      setMensaje(textoDelError(error));
+      setErrores(erroresPorCampo(error));
+    }
+  }
 
   function cambiar(nombre, valor) {
     setDatos({ ...datos, [nombre]: valor });
@@ -106,14 +117,14 @@ export default function FormularioProducto({ productoInicial, categorias, onGuar
     );
   });
 
-  function guardar(e) {
+  async function guardar(e) {
     e.preventDefault();
     const nuevosErrores = validarProducto(datos);
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length > 0) {
       return;
     }
-    onGuardar({
+    const error = await onGuardar({
       duracion: Number(datos.duracion),
       codigo: datos.codigo.trim(),
       nombre: datos.nombre.trim(),
@@ -125,10 +136,12 @@ export default function FormularioProducto({ productoInicial, categorias, onGuar
       categoria: datos.categoria,
       imagen: datos.imagen,
     });
+    mostrarError(error);
   }
 
   return (
     <form onSubmit={guardar} noValidate>
+      <MensajeError mensaje={mensaje} />
       <div className="row">
         <div className="col-md-3">
           <Campo etiqueta="Código" nombre="codigo" valor={datos.codigo} onChange={cambiar} error={errores.codigo} />

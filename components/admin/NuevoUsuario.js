@@ -3,9 +3,14 @@ import { crearUsuario } from "@/data/usuarios";
 import FormularioUsuario from "./FormularioUsuario";
 
 export default function NuevoUsuario() {
+  // Devuelve el error del backend para mostrarlo en el formulario, o vuelve a la lista
   async function guardar(datos) {
-    await crearUsuario(datos);
+    const resultado = await crearUsuario(datos);
+    if (!resultado.ok) {
+      return resultado;
+    }
     window.location.href = "/admin/usuarios?aviso=usuario-creado";
+    return null;
   }
 
   return (

@@ -30,11 +30,13 @@ export default function EditarUsuario({ id }) {
   }
 
   async function guardar(datos) {
-    const actualizado = await actualizarUsuario(usuario.id, datos);
-    if (actualizado !== null) {
-      await actualizarSesionDeUsuario(actualizado);
+    const resultado = await actualizarUsuario(usuario.id, datos);
+    if (!resultado.ok) {
+      return resultado;
     }
+    actualizarSesionDeUsuario(resultado.datos);
     window.location.href = "/admin/usuarios?aviso=usuario-editado";
+    return null;
   }
 
   return (

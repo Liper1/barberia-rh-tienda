@@ -3,9 +3,14 @@ import { crearCategoria } from "@/data/categorias";
 import FormularioCategoria from "./FormularioCategoria";
 
 export default function NuevaCategoria() {
+  // Devuelve el error del backend para mostrarlo en el formulario, o vuelve a la lista
   async function guardar(datos) {
-    await crearCategoria(datos);
+    const resultado = await crearCategoria(datos);
+    if (!resultado.ok) {
+      return resultado;
+    }
     window.location.href = "/admin/categorias?aviso=categoria-creada";
+    return null;
   }
 
   return (

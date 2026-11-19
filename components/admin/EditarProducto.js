@@ -3,19 +3,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerProductoPorId, actualizarProducto } from "@/data/productos";
 import { obtenerCategorias } from "@/data/categorias";
-import { obtenerSesion } from "@/data/sesion";
 import FormularioProducto from "./FormularioProducto";
-import SinPermiso from "./SinPermiso";
 
 export default function EditarProducto({ id }) {
-  const [sesion, setSesion] = useState(null);
   const [producto, setProducto] = useState(null);
   const [categorias, setCategorias] = useState([]);
   const [cargado, setCargado] = useState(false);
 
   useEffect(() => {
     async function cargarDatos() {
-      setSesion(await obtenerSesion());
       setProducto(await obtenerProductoPorId(id));
       setCategorias(await obtenerCategorias());
       setCargado(true);
@@ -23,11 +19,8 @@ export default function EditarProducto({ id }) {
     cargarDatos();
   }, [id]);
 
-  if (!cargado || sesion === null) {
+  if (!cargado) {
     return <p>Cargando…</p>;
-  }
-  if (sesion.tipo === "Vendedor") {
-    return <SinPermiso />;
   }
   if (producto === null) {
     return (
@@ -38,9 +31,14 @@ export default function EditarProducto({ id }) {
     );
   }
 
+  // Devuelve el error del backend para mostrarlo en el formulario, o vuelve a la lista
   async function guardar(datos) {
-    await actualizarProducto(producto.id, datos);
+    const resultado = await actualizarProducto(producto.id, datos);
+    if (!resultado.ok) {
+      return resultado;
+    }
     window.location.href = "/admin/productos?aviso=producto-editado";
+    return null;
   }
 
   return (
