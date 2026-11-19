@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { validarCheckout } from "@/lib/validaciones";
+import { textoDelError, erroresPorCampo } from "@/data/api";
+import MensajeError from "./MensajeError";
 import Campo from "./Campo";
 import Boton from "./Boton";
 import SelectorRegionComuna from "./SelectorRegionComuna";
@@ -19,6 +21,7 @@ export default function FormularioCheckout({ datosIniciales, onConfirmar }) {
     ...datosIniciales,
   });
   const [errores, setErrores] = useState({});
+  const [mensaje, setMensaje] = useState("");
 
   function cambiarCampo(nombre, valor) {
     if (nombre === "region") {
@@ -28,17 +31,23 @@ export default function FormularioCheckout({ datosIniciales, onConfirmar }) {
     }
   }
 
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault();
     const nuevosErrores = validarCheckout(datos);
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length === 0) {
-      onConfirmar(datos);
+      // onConfirmar devuelve null si resultó, o el error del backend ({ mensaje, errores })
+      const error = await onConfirmar(datos);
+      if (error) {
+        setMensaje(textoDelError(error));
+        setErrores(erroresPorCampo(error));
+      }
     }
   }
 
   return (
     <form onSubmit={enviar} noValidate>
+      <MensajeError mensaje={mensaje} />
       <h2 className="h5 mb-3">Datos del cliente</h2>
       <div className="row">
         <div className="col-12 col-md-6">

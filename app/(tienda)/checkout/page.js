@@ -1,20 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { obtenerUsuarioPorId } from "@/data/usuarios";
-import { revisarStock, crearOrden } from "@/data/ordenes";
+import { crearOrden } from "@/data/ordenes";
 import { obtenerCarrito, vaciarCarrito, calcularTotal } from "@/data/carrito";
 import { obtenerSesion } from "@/data/sesion";
-import { pagoAprobado, formatearPrecio } from "@/lib/validaciones";
+import { obtenerUsuarioActual } from "@/data/auth";
+import { puede } from "@/lib/permisos";
+import { formatearPrecio } from "@/lib/validaciones";
 import FormularioCheckout from "@/components/tienda/FormularioCheckout";
-import MensajeError from "@/components/tienda/MensajeError";
 
 export default function Checkout() {
   const [carrito, setCarrito] = useState([]);
   const [sesion, setSesion] = useState(null);
   const [datosIniciales, setDatosIniciales] = useState(null);
   const [procesando, setProcesando] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     async function cargarDatos() {
@@ -22,7 +21,8 @@ export default function Checkout() {
       const sesionActual = await obtenerSesion();
       setSesion(sesionActual);
       if (sesionActual !== null) {
-        const usuario = await obtenerUsuarioPorId(sesionActual.id);
+        // Precarga el formulario con los datos de la cuenta
+        const usuario = await obtenerUsuarioActual();
         if (usuario !== null) {
           setDatosIniciales({
             nombre: usuario.nombre,
@@ -40,9 +40,13 @@ export default function Checkout() {
     cargarDatos();
   }, []);
 
+  // Devuelve el error del backend para que el formulario lo muestre, o redirige si la compra quedó registrada
   async function confirmar(datos) {
+    if (procesando) {
+      return null;
+    }
     setProcesando(true);
-    const clienteSinTarjeta = {
+    const cliente = {
       nombre: datos.nombre,
       apellidos: datos.apellidos,
       correo: datos.correo,
@@ -52,34 +56,20 @@ export default function Checkout() {
       departamento: datos.departamento,
       indicaciones: datos.indicaciones,
     };
-    const faltantes = await revisarStock(carrito);
-    let motivo = "";
-    if (faltantes.length > 0) {
-      let nombres = "";
-      faltantes.forEach((nombre) => {
-        nombres = nombres === "" ? nombre : nombres + ", " + nombre;
-      });
-      motivo = "No quedan cupos suficientes de: " + nombres + ".";
-    } else if (!pagoAprobado(datos.tarjeta)) {
-      motivo = "El banco rechazó la tarjeta.";
-    }
-    const aprobado = motivo === "";
-    const orden = await crearOrden(clienteSinTarjeta, carrito, sesion !== null ? sesion.id : null, aprobado, motivo);
-    if (orden === null) {
+    const resultado = await crearOrden(cliente, carrito, datos.tarjeta);
+    if (!resultado.ok) {
       setProcesando(false);
-      setError("No se pudo registrar la compra. Revisa que la API esté funcionando e intenta de nuevo.");
-      return;
+      return resultado;
     }
-    if (aprobado) {
-      await vaciarCarrito();
-      window.location.href = "/compra/exitosa/" + orden.id;
+    // El backend responde 201 aunque el pago se rechace: la boleta viene con estado "Rechazada" y el motivo
+    const boleta = resultado.datos;
+    if (boleta.estado === "Pagada") {
+      vaciarCarrito();
+      window.location.href = "/compra/exitosa/" + boleta.id;
     } else {
-      window.location.href = "/compra/error/" + orden.id;
+      window.location.href = "/compra/error/" + boleta.id;
     }
-  }
-
-  if (procesando) {
-    return <div className="container py-5"><p>Procesando el pago...</p></div>;
+    return null;
   }
 
   if (datosIniciales === null) {
@@ -91,6 +81,29 @@ export default function Checkout() {
       <div className="container py-5">
         <h1>Checkout</h1>
         <p>Tu carrito está vacío. <Link href="/productos">Ver servicios</Link></p>
+      </div>
+    );
+  }
+
+  // Comprar exige una cuenta: al iniciar sesión se vuelve a esta página
+  if (sesion === null) {
+    return (
+      <div className="container py-5">
+        <h1 className="mb-3">Checkout</h1>
+        <p>Para pagar necesitas iniciar sesión. Tu carrito se mantiene.</p>
+        <div className="d-flex flex-wrap gap-2">
+          <Link href="/login?volver=/checkout" className="btn btn-primary">Iniciar sesión</Link>
+          <Link href="/registro?volver=/checkout" className="btn btn-outline-primary">Crear cuenta</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!puede(sesion, "comprar")) {
+    return (
+      <div className="container py-5">
+        <h1 className="mb-3">Checkout</h1>
+        <p>Tu cuenta de {sesion.tipo} no puede realizar compras en la tienda.</p>
       </div>
     );
   }
@@ -110,7 +123,7 @@ export default function Checkout() {
       <h1 className="mb-4">Checkout</h1>
       <div className="row g-4">
         <div className="col-12 col-lg-7">
-          <MensajeError mensaje={error} />
+          {procesando && <p className="alert alert-info">Procesando el pago...</p>}
           <FormularioCheckout datosIniciales={datosIniciales} onConfirmar={confirmar} />
         </div>
         <div className="col-12 col-lg-5">
