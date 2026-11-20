@@ -7,7 +7,7 @@ export const instant = false;
 
 export default function PaginaNuevoUsuario() {
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="gestionarUsuarios">
       <NuevoUsuario />
     </SoloAdministrador>
   );

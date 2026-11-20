@@ -8,7 +8,7 @@ export const instant = false;
 export default async function PaginaHistorial({ params }) {
   const { id } = await params;
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="gestionarUsuarios">
       <HistorialUsuario id={id} />
     </SoloAdministrador>
   );

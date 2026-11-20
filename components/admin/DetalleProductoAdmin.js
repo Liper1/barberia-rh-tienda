@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerProductoPorId } from "@/data/productos";
 import { obtenerSesion } from "@/data/sesion";
+import { puede } from "@/lib/permisos";
 import { formatearPrecio } from "@/lib/validaciones";
 
 export default function DetalleProductoAdmin({ id }) {
@@ -59,7 +60,7 @@ export default function DetalleProductoAdmin({ id }) {
             <dt className="col-sm-4">Cupo crítico</dt>
             <dd className="col-sm-8">{producto.stockCritico}</dd>
           </dl>
-          {sesion.tipo !== "Vendedor" && (
+          {puede(sesion, "editarProductos") && (
             <Link href={"/admin/productos/" + producto.id + "/editar"} className="btn btn-primary me-2">
               Editar
             </Link>

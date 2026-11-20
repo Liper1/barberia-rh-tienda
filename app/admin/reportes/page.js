@@ -7,7 +7,7 @@ export const instant = false;
 
 export default function PaginaReportes() {
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="verReportes">
       <ReporteVentas />
     </SoloAdministrador>
   );

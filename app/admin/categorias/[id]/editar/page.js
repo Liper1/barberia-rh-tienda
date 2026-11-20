@@ -8,7 +8,7 @@ export const instant = false;
 export default async function PaginaEditarCategoria({ params }) {
   const { id } = await params;
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="gestionarCategorias">
       <EditarCategoria id={id} />
     </SoloAdministrador>
   );

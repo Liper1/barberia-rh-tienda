@@ -9,7 +9,7 @@ export const instant = false;
 export default async function PaginaCategorias({ searchParams }) {
   const { aviso } = await searchParams;
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="gestionarCategorias">
       <AvisoPanel aviso={aviso} />
       <ListaCategorias />
     </SoloAdministrador>

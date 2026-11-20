@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { obtenerSesion } from "@/data/sesion";
+import { puede } from "@/lib/permisos";
 import SinPermiso from "./SinPermiso";
 
-export default function SoloAdministrador({ children }) {
+// Guardia de página: muestra el contenido solo si el rol tiene el permiso "accion"
+// (ver lib/permisos.js). Todas estas acciones son solo del Administrador.
+export default function SoloAdministrador({ accion, children }) {
   const [sesion, setSesion] = useState(null);
   const [cargando, setCargando] = useState(true);
 
@@ -18,7 +21,7 @@ export default function SoloAdministrador({ children }) {
   if (cargando) {
     return <p>Cargando…</p>;
   }
-  if (sesion === null || sesion.tipo !== "Administrador") {
+  if (!puede(sesion, accion)) {
     return <SinPermiso />;
   }
   return <>{children}</>;

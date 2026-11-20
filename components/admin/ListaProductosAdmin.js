@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerProductos, eliminarProducto, contiene } from "@/data/productos";
 import { obtenerSesion } from "@/data/sesion";
+import { puede } from "@/lib/permisos";
 import { formatearPrecio } from "@/lib/validaciones";
 import { quitarServicioDelCarrito } from "@/data/carrito";
 
@@ -11,6 +12,7 @@ export default function ListaProductosAdmin() {
   const [productos, setProductos] = useState([]);
   const [texto, setTexto] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [esError, setEsError] = useState(false);
 
   useEffect(() => {
     async function cargarDatos() {
@@ -24,9 +26,16 @@ export default function ListaProductosAdmin() {
     if (!window.confirm("¿Seguro que quieres eliminar " + producto.nombre + "?")) {
       return;
     }
-    await eliminarProducto(producto.id);
-    await quitarServicioDelCarrito(producto.id);
+    const resultado = await eliminarProducto(producto.id);
+    if (!resultado.ok) {
+      // Por ejemplo 409: el servicio ya aparece en boletas
+      setEsError(true);
+      setMensaje(resultado.mensaje);
+      return;
+    }
+    quitarServicioDelCarrito(producto.id);
     setProductos(await obtenerProductos());
+    setEsError(false);
     setMensaje("Servicio eliminado: " + producto.nombre + ".");
   }
 
@@ -34,7 +43,7 @@ export default function ListaProductosAdmin() {
     return <p>Cargando…</p>;
   }
 
-  const esVendedor = sesion.tipo === "Vendedor";
+  const puedeEditar = puede(sesion, "editarProductos");
 
   const buscado = texto.trim().toLowerCase();
   let filas = [];
@@ -55,7 +64,7 @@ export default function ListaProductosAdmin() {
           <Link href={"/admin/productos/" + producto.id} className="btn btn-sm btn-outline-dark me-1">
             Ver
           </Link>
-          {!esVendedor && (
+          {puedeEditar && (
             <>
               <Link href={"/admin/productos/" + producto.id + "/editar"} className="btn btn-sm btn-outline-primary me-1">
                 Editar
@@ -74,20 +83,22 @@ export default function ListaProductosAdmin() {
     <div>
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h1 className="h3 mb-0">Servicios</h1>
-        {!esVendedor && (
+        {puedeEditar && (
           <Link href="/admin/productos/nuevo" className="btn btn-primary">
             Agregar servicio
           </Link>
         )}
       </div>
       <p>
-        <Link href="/admin/productos/criticos" className="me-3">
-          Cupos críticos
-        </Link>
-        <Link href="/admin/productos/reportes">Reporte de servicios</Link>
+        {puede(sesion, "verCriticos") && (
+          <Link href="/admin/productos/criticos" className="me-3">
+            Cupos críticos
+          </Link>
+        )}
+        {puede(sesion, "verReportes") && <Link href="/admin/productos/reportes">Reporte de servicios</Link>}
       </p>
       {mensaje && (
-        <div className="alert alert-success" role="alert">
+        <div className={"alert " + (esError ? "alert-danger" : "alert-success")} role="alert">
           {mensaje}
         </div>
       )}

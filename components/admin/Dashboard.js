@@ -5,16 +5,17 @@ import { obtenerOrdenes } from "@/data/ordenes";
 import { obtenerProductos } from "@/data/productos";
 import { obtenerUsuarios } from "@/data/usuarios";
 import { obtenerSesion } from "@/data/sesion";
+import { puede, inicioDelPanel } from "@/lib/permisos";
 import { ordenesVendidas, totalVendido } from "@/lib/reportes";
 import { formatearPrecio } from "@/lib/validaciones";
 
 const ACCESOS = [
-  { texto: "Órdenes", ruta: "/admin/ordenes", descripcion: "Revisa las compras y cambia su estado.", soloAdmin: false },
-  { texto: "Servicios", ruta: "/admin/productos", descripcion: "Precios, duración y cupos de cada servicio.", soloAdmin: false },
-  { texto: "Categorías", ruta: "/admin/categorias", descripcion: "Ordena los servicios por categoría.", soloAdmin: true },
-  { texto: "Usuarios", ruta: "/admin/usuarios", descripcion: "Administra clientes, vendedores y administradores.", soloAdmin: true },
-  { texto: "Reportes", ruta: "/admin/reportes", descripcion: "Mira las ventas y los servicios más vendidos.", soloAdmin: true },
-  { texto: "Perfil", ruta: "/admin/perfil", descripcion: "Edita tus datos personales.", soloAdmin: false },
+  { texto: "Órdenes", ruta: "/admin/ordenes", descripcion: "Revisa las compras y cambia su estado.", permiso: "verOrdenes" },
+  { texto: "Servicios", ruta: "/admin/productos", descripcion: "Precios, duración y cupos de cada servicio.", permiso: "verProductos" },
+  { texto: "Categorías", ruta: "/admin/categorias", descripcion: "Ordena los servicios por categoría.", permiso: "gestionarCategorias" },
+  { texto: "Usuarios", ruta: "/admin/usuarios", descripcion: "Administra clientes, vendedores y administradores.", permiso: "gestionarUsuarios" },
+  { texto: "Reportes", ruta: "/admin/reportes", descripcion: "Mira las ventas y los servicios más vendidos.", permiso: "verReportes" },
+  { texto: "Perfil", ruta: "/admin/perfil", descripcion: "Edita tus datos personales.", permiso: "verPerfil" },
 ];
 
 export default function Dashboard() {
@@ -23,6 +24,12 @@ export default function Dashboard() {
 
   useEffect(() => {
     async function cargarDatos() {
+      const sesionLeida = await obtenerSesion();
+      // El vendedor no tiene dashboard: se va directo a sus órdenes
+      if (!puede(sesionLeida, "verDashboard")) {
+        window.location.replace(inicioDelPanel(sesionLeida));
+        return;
+      }
       const ordenes = await obtenerOrdenes();
       const productos = await obtenerProductos();
       const usuarios = await obtenerUsuarios();
@@ -36,7 +43,7 @@ export default function Dashboard() {
           clientes = clientes + 1;
         }
       });
-      setSesion(await obtenerSesion());
+      setSesion(sesionLeida);
       setResumen({
         compras: ordenesVendidas(ordenes).length,
         monto: totalVendido(ordenes),
@@ -55,7 +62,7 @@ export default function Dashboard() {
 
   let accesos = [];
   ACCESOS.forEach((acceso) => {
-    if (sesion.tipo === "Vendedor" && acceso.soloAdmin) {
+    if (!puede(sesion, acceso.permiso)) {
       return;
     }
     accesos.push(

@@ -1,8 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { obtenerSesion, puedeEntrarAlPanel } from "@/data/sesion";
+import Link from "next/link";
+import { obtenerSesion } from "@/data/sesion";
+import { puede } from "@/lib/permisos";
 import MenuLateral from "./MenuLateral";
+import SinPermiso from "./SinPermiso";
 
+// Guardia de todo /admin: sin sesión manda al login; un Cliente ve "sin permiso".
+// Es solo para la vista: el backend igual rechaza (401/403) lo que el rol no puede hacer.
 export default function ProtegerPanel({ children }) {
   const [sesion, setSesion] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -12,15 +17,26 @@ export default function ProtegerPanel({ children }) {
       const sesionLeida = await obtenerSesion();
       setSesion(sesionLeida);
       setCargando(false);
-      if (!puedeEntrarAlPanel(sesionLeida)) {
-        window.location.href = "/login";
+      if (sesionLeida === null) {
+        window.location.href = "/login?volver=" + encodeURIComponent(window.location.pathname);
       }
     }
     cargarDatos();
   }, []);
 
-  if (cargando || !puedeEntrarAlPanel(sesion)) {
+  if (cargando || sesion === null) {
     return <p className="p-4">Cargando…</p>;
+  }
+
+  if (!puede(sesion, "verPanel")) {
+    return (
+      <div className="container py-5">
+        <SinPermiso />
+        <Link href="/" className="btn btn-outline-dark">
+          Volver a la tienda
+        </Link>
+      </div>
+    );
   }
 
   return (

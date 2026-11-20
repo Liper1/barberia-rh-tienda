@@ -1,17 +1,22 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { obtenerOrdenPorId, actualizarOrden } from "@/data/ordenes";
+import { obtenerOrdenPorId, cambiarEstadoOrden } from "@/data/ordenes";
+import { obtenerSesion } from "@/data/sesion";
+import { puede } from "@/lib/permisos";
 import { formatearPrecio } from "@/lib/validaciones";
 import { InsigniaEstado } from "./Insignias";
 
 export default function BoletaOrden({ id }) {
+  const [sesion, setSesion] = useState(null);
   const [orden, setOrden] = useState(null);
   const [cargado, setCargado] = useState(false);
   const [mensaje, setMensaje] = useState("");
+  const [esError, setEsError] = useState(false);
 
   useEffect(() => {
     async function cargarDatos() {
+      setSesion(await obtenerSesion());
       setOrden(await obtenerOrdenPorId(id));
       setCargado(true);
     }
@@ -32,10 +37,16 @@ export default function BoletaOrden({ id }) {
   }
 
   async function cambiarEstado(e) {
-    await actualizarOrden(orden.id, { estado: e.target.value });
-    const actualizada = await obtenerOrdenPorId(orden.id);
-    setOrden(actualizada);
-    setMensaje("Estado actualizado a " + actualizada.estado + ".");
+    // El backend mueve los cupos: devuelve 409 si ya no alcanzan para sacarla de Rechazada
+    const resultado = await cambiarEstadoOrden(orden.id, e.target.value);
+    if (!resultado.ok) {
+      setEsError(true);
+      setMensaje(resultado.mensaje);
+      return;
+    }
+    setOrden(resultado.datos);
+    setEsError(false);
+    setMensaje("Estado actualizado a " + resultado.datos.estado + ".");
   }
 
   const cliente = orden.cliente;
@@ -104,20 +115,22 @@ export default function BoletaOrden({ id }) {
       </p>
       <div className="d-print-none">
         {mensaje && (
-          <div className="alert alert-success" role="alert">
+          <div className={"alert " + (esError ? "alert-danger" : "alert-success")} role="alert">
             {mensaje}
           </div>
         )}
-        <div className="col-md-4 px-0 mb-3">
-          <label htmlFor="estado" className="form-label">
-            Cambiar estado
-          </label>
-          <select id="estado" className="form-select" value={orden.estado} onChange={cambiarEstado}>
-            <option value="Pagada">Pagada</option>
-            <option value="Atendida">Atendida</option>
-            <option value="Rechazada">Rechazada</option>
-          </select>
-        </div>
+        {puede(sesion, "cambiarEstadoOrden") && (
+          <div className="col-md-4 px-0 mb-3">
+            <label htmlFor="estado" className="form-label">
+              Cambiar estado
+            </label>
+            <select id="estado" className="form-select" value={orden.estado} onChange={cambiarEstado}>
+              <option value="Pagada">Pagada</option>
+              <option value="Atendida">Atendida</option>
+              <option value="Rechazada">Rechazada</option>
+            </select>
+          </div>
+        )}
         <button type="button" className="btn btn-dark me-2" onClick={() => window.print()}>
           Imprimir
         </button>

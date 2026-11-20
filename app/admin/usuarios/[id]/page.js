@@ -8,7 +8,7 @@ export const instant = false;
 export default async function PaginaUsuario({ params }) {
   const { id } = await params;
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="gestionarUsuarios">
       <DetalleUsuario id={id} />
     </SoloAdministrador>
   );

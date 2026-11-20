@@ -7,7 +7,7 @@ export const instant = false;
 
 export default function PaginaNuevaCategoria() {
   return (
-    <SoloAdministrador>
+    <SoloAdministrador accion="gestionarCategorias">
       <NuevaCategoria />
     </SoloAdministrador>
   );

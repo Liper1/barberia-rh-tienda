@@ -2,24 +2,25 @@
 import { useState } from "react";
 import Link from "next/link";
 import { cerrarSesion } from "@/data/sesion";
+import { puede } from "@/lib/permisos";
 
+// Cada enlace se muestra solo si el rol tiene el permiso (ver lib/permisos.js)
 const ENLACES = [
-  { texto: "Dashboard", ruta: "/admin", soloAdmin: false },
-  { texto: "Órdenes", ruta: "/admin/ordenes", soloAdmin: false },
-  { texto: "Servicios", ruta: "/admin/productos", soloAdmin: false },
-  { texto: "Categorías", ruta: "/admin/categorias", soloAdmin: true },
-  { texto: "Usuarios", ruta: "/admin/usuarios", soloAdmin: true },
-  { texto: "Reportes", ruta: "/admin/reportes", soloAdmin: true },
-  { texto: "Perfil", ruta: "/admin/perfil", soloAdmin: false },
+  { texto: "Dashboard", ruta: "/admin", permiso: "verDashboard" },
+  { texto: "Órdenes", ruta: "/admin/ordenes", permiso: "verOrdenes" },
+  { texto: "Servicios", ruta: "/admin/productos", permiso: "verProductos" },
+  { texto: "Categorías", ruta: "/admin/categorias", permiso: "gestionarCategorias" },
+  { texto: "Usuarios", ruta: "/admin/usuarios", permiso: "gestionarUsuarios" },
+  { texto: "Reportes", ruta: "/admin/reportes", permiso: "verReportes" },
+  { texto: "Perfil", ruta: "/admin/perfil", permiso: "verPerfil" },
 ];
 
 export default function MenuLateral({ sesion }) {
   const [abierto, setAbierto] = useState(false);
 
-  const esVendedor = sesion.tipo === "Vendedor";
   let items = [];
   ENLACES.forEach((enlace) => {
-    if (esVendedor && enlace.soloAdmin) {
+    if (!puede(sesion, enlace.permiso)) {
       return;
     }
     items.push(
@@ -31,8 +32,8 @@ export default function MenuLateral({ sesion }) {
     );
   });
 
-  async function salir() {
-    await cerrarSesion();
+  function salir() {
+    cerrarSesion();
     window.location.href = "/login";
   }
 
