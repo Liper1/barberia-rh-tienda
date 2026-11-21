@@ -31,7 +31,7 @@ describe("FormularioRegistro (validación y mensaje de error)", () => {
   });
 
   it("con datos válidos llama a onRegistrar con lo escrito", () => {
-    const onRegistrar = jasmine.createSpy("onRegistrar").and.returnValue("");
+    const onRegistrar = jasmine.createSpy("onRegistrar").and.returnValue(null);
     render(<FormularioRegistro onRegistrar={onRegistrar} />);
     llenarCorrecto();
 
@@ -42,13 +42,27 @@ describe("FormularioRegistro (validación y mensaje de error)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("muestra el error que devuelve onRegistrar (correo repetido)", async () => {
-    const onRegistrar = jasmine.createSpy("onRegistrar").and.returnValue("Ya existe una cuenta con ese correo.");
+  it("muestra el error del backend que devuelve onRegistrar (correo repetido, 409)", async () => {
+    const onRegistrar = jasmine.createSpy("onRegistrar").and.returnValue({ mensaje: "El correo ana@gmail.com ya está registrado.", errores: {} });
     render(<FormularioRegistro onRegistrar={onRegistrar} />);
     llenarCorrecto();
 
     fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Ya existe una cuenta con ese correo.");
+    expect((await screen.findByRole("alert")).textContent).toBe("El correo ana@gmail.com ya está registrado.");
+  });
+
+  it("marca en rojo el campo que el backend rechazó", async () => {
+    const onRegistrar = jasmine.createSpy("onRegistrar").and.returnValue({
+      mensaje: "Hay datos inválidos en la solicitud",
+      errores: { direccion: "La dirección puede tener hasta 300 caracteres." },
+    });
+    render(<FormularioRegistro onRegistrar={onRegistrar} />);
+    llenarCorrecto();
+
+    fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    expect(await screen.findByText("La dirección puede tener hasta 300 caracteres.", { selector: ".invalid-feedback" })).toBeTruthy();
+    expect(screen.getByLabelText("Dirección").classList.contains("is-invalid")).toBeTrue();
   });
 });

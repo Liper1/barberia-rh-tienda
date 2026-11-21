@@ -1,10 +1,11 @@
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import BarraNavegacion from "@/components/tienda/BarraNavegacion";
 import { agregarAlCarrito } from "@/data/carrito";
-import { crearApiFalsa } from "../mocks/apiFalsa";
+import { cerrarSesion } from "@/data/sesion";
+import { crearApiFalsa, entrarComo } from "../mocks/apiFalsa";
 import { productosPrueba } from "../datos-prueba";
 
-describe("BarraNavegacion (estado del menú y datos de la API)", () => {
+describe("BarraNavegacion (estado del menú, sesión y datos de la API)", () => {
   let db;
 
   beforeEach(() => {
@@ -31,12 +32,32 @@ describe("BarraNavegacion (estado del menú y datos de la API)", () => {
   });
 
   it("muestra el nombre y el enlace al panel cuando hay un administrador conectado", async () => {
-    db.sesion = { id: "1", nombre: "Felipe", tipo: "Administrador" };
+    entrarComo(db, "admin@duoc.cl");
     render(<BarraNavegacion />);
 
     expect(await screen.findByText("Hola, Felipe")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Panel" }).getAttribute("href")).toBe("/admin");
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).toBeNull();
+  });
+
+  it("un cliente conectado no ve el enlace al panel", async () => {
+    entrarComo(db, "cliente@gmail.com");
+    render(<BarraNavegacion />);
+
+    expect(await screen.findByText("Hola, Matías")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Panel" })).toBeNull();
+  });
+
+  it("al cerrar sesión desde otra parte se actualiza con el evento cambio-sesion", async () => {
+    entrarComo(db, "cliente@gmail.com");
+    render(<BarraNavegacion />);
+    await screen.findByText("Hola, Matías");
+
+    await act(async () => {
+      cerrarSesion();
+    });
+
+    expect(await screen.findByRole("link", { name: "Iniciar sesión" })).toBeTruthy();
   });
 
   it("muestra las categorías de la API en el menú", async () => {
@@ -51,7 +72,7 @@ describe("BarraNavegacion (estado del menú y datos de la API)", () => {
     expect(screen.getByRole("link", { name: /Carrito/ }).textContent).toBe("Carrito (0) $0");
 
     await act(async () => {
-      await agregarAlCarrito(productosPrueba[0]);
+      agregarAlCarrito(productosPrueba[0]);
     });
 
     expect(await screen.findByRole("link", { name: "Carrito (1) $7.000" })).toBeTruthy();

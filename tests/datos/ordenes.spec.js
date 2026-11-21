@@ -1,66 +1,85 @@
-import { crearOrden, revisarStock, obtenerOrdenes, obtenerOrdenesPorUsuario, actualizarOrden } from "@/data/ordenes";
-import { obtenerProductoPorId, actualizarProducto } from "@/data/productos";
-import { crearApiFalsa } from "../mocks/apiFalsa";
+import { crearOrden, obtenerOrdenes, obtenerOrdenPorId, obtenerOrdenesPorUsuario, cambiarEstadoOrden } from "@/data/ordenes";
+import { crearApiFalsa, entrarComo } from "../mocks/apiFalsa";
 
-describe("data/ordenes.js (compra contra la API)", () => {
+describe("data/ordenes.js (boletas del backend)", () => {
   const cliente = { nombre: "Ana", apellidos: "Pérez", correo: "ana@gmail.com", region: "Biobío", comuna: "Concepción", calle: "Calle 1", departamento: "", indicaciones: "" };
+  let db;
 
   beforeEach(() => {
-    crearApiFalsa();
+    db = crearApiFalsa();
   });
 
-  it("revisarStock avisa los servicios que no tienen cupos suficientes", async () => {
-    const carrito = [
-      { id: "c1", productoId: "1", nombre: "Corte de cabello", precio: 5000, cantidad: 2 },
-      { id: "c2", productoId: "7", nombre: "Toalla caliente y limpieza facial", precio: 8000, cantidad: 1 },
-    ];
+  it("al comprar solo envía productoId, cantidad y tarjeta (el precio lo pone el servidor)", async () => {
+    entrarComo(db, "cliente@gmail.com");
+    const carrito = [{ id: 3, productoId: 3, nombre: "Corte + barba", precio: 1, imagen: "", cantidad: 2 }];
 
-    expect(await revisarStock(carrito)).toEqual(["Toalla caliente y limpieza facial"]);
+    await crearOrden(cliente, carrito, "4111 1111 1111 1111");
+
+    const llamada = window.fetch.calls.mostRecent().args;
+    expect(llamada[0]).toBe("http://localhost:8080/api/v1/boletas");
+    expect(llamada[1].method).toBe("POST");
+    expect(JSON.parse(llamada[1].body)).toEqual({ cliente: cliente, items: [{ productoId: 3, cantidad: 2 }], tarjeta: "4111 1111 1111 1111" });
   });
 
-  it("una compra aprobada queda Pagada, con el número siguiente, y descuenta cupos y stock", async () => {
-    const cuposAntes = (await obtenerProductoPorId("1")).stock;
-    const carrito = [{ id: "c1", productoId: "1", nombre: "Corte de cabello", precio: 5000, cantidad: 2 }];
+  it("una compra aprobada vuelve Pagada, con número, total del servidor y cupos descontados", async () => {
+    entrarComo(db, "cliente@gmail.com");
+    const cuposAntes = db.productos[2].stock;
 
-    const orden = await crearOrden(cliente, carrito, "3", true);
+    const resultado = await crearOrden(cliente, [{ productoId: 3, cantidad: 2 }], "4111111111111111");
 
-    expect(orden.estado).toBe("Pagada");
-    expect(orden.numero).toBe(10003);
-    expect(orden.total).toBe(10000);
-    expect((await obtenerProductoPorId("1")).stock).toBe(cuposAntes - 2);
-    expect((await obtenerOrdenes()).length).toBe(3);
+    expect(resultado.ok).toBeTrue();
+    expect(resultado.estado).toBe(201);
+    expect(resultado.datos.estado).toBe("Pagada");
+    expect(resultado.datos.numero).toBe(10003);
+    expect(resultado.datos.total).toBe(8990 * 2);
+    expect(resultado.datos.motivo).toBe("");
+    expect(db.productos[2].stock).toBe(cuposAntes - 2);
   });
 
-  it("una compra rechazada queda Rechazada y no toca los cupos", async () => {
-    const cuposAntes = (await obtenerProductoPorId("2")).stock;
+  it("con la tarjeta de prueba la boleta vuelve Rechazada con el motivo", async () => {
+    entrarComo(db, "cliente@gmail.com");
 
-    const orden = await crearOrden(cliente, [{ id: "c1", productoId: "2", nombre: "Corte degradado", precio: 7000, cantidad: 1 }], null, false, "El banco rechazó la tarjeta.");
+    const resultado = await crearOrden(cliente, [{ productoId: 1, cantidad: 1 }], "4000 0000 0000 0002");
 
-    expect(orden.estado).toBe("Rechazada");
-    expect(orden.motivo).toBe("El banco rechazó la tarjeta.");
-    expect((await obtenerProductoPorId("2")).stock).toBe(cuposAntes);
+    expect(resultado.datos.estado).toBe("Rechazada");
+    expect(resultado.datos.motivo).toBe("El banco rechazó la tarjeta.");
   });
 
-  it("filtra el historial por usuario y permite cambiar el estado", async () => {
-    const historial = await obtenerOrdenesPorUsuario("3");
+  it("sin sesión no se puede comprar (401)", async () => {
+    const resultado = await crearOrden(cliente, [{ productoId: 1, cantidad: 1 }], "4111111111111111");
+
+    expect(resultado.ok).toBeFalse();
+    expect(resultado.estado).toBe(401);
+  });
+
+  it("el cliente solo recibe sus boletas y no puede ver las de otro", async () => {
+    entrarComo(db, "cliente@gmail.com");
+
+    const ordenes = await obtenerOrdenes();
+
+    expect(ordenes.length).toBe(1);
+    expect(ordenes[0].numero).toBe(10001);
+    expect(await obtenerOrdenPorId(2)).toBeNull();
+  });
+
+  it("el administrador filtra el historial por usuario y cambia el estado con PATCH", async () => {
+    entrarComo(db, "admin@duoc.cl");
+
+    const historial = await obtenerOrdenesPorUsuario(4);
+    expect(window.fetch.calls.mostRecent().args[0]).toContain("boletas?usuarioId=4");
     expect(historial.length).toBe(1);
-    expect(historial[0].numero).toBe(10001);
+    expect(historial[0].numero).toBe(10002);
 
-    const actualizada = await actualizarOrden("10002", { estado: "Atendida" });
-    expect(actualizada.estado).toBe("Atendida");
+    const resultado = await cambiarEstadoOrden(2, "Atendida");
+    expect(window.fetch.calls.mostRecent().args[1].method).toBe("PATCH");
+    expect(resultado.datos.estado).toBe("Atendida");
   });
 
-  it("al rechazar una orden se devuelven los cupos, al reactivarla se descuentan y no deja reactivarla sin cupos", async () => {
-    const cuposAntes = (await obtenerProductoPorId("3")).stock;
+  it("el vendedor ve todas las boletas pero no puede cambiar el estado (403)", async () => {
+    entrarComo(db, "vendedor@duoc.cl");
 
-    await actualizarOrden("10002", { estado: "Rechazada" });
-    expect((await obtenerProductoPorId("3")).stock).toBe(cuposAntes + 2);
-
-    await actualizarOrden("10002", { estado: "Pagada" });
-    expect((await obtenerProductoPorId("3")).stock).toBe(cuposAntes);
-
-    await actualizarOrden("10002", { estado: "Rechazada" });
-    await actualizarProducto("7", { stock: 0 });
-    expect(await actualizarOrden("10002", { estado: "Pagada" })).toBeNull();
+    expect((await obtenerOrdenes()).length).toBe(2);
+    const resultado = await cambiarEstadoOrden(2, "Atendida");
+    expect(resultado.estado).toBe(403);
   });
 });

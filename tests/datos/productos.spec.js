@@ -9,42 +9,64 @@ import {
   obtenerProductosEnOferta,
   filtrarProductos,
 } from "@/data/productos";
-import { crearApiFalsa } from "../mocks/apiFalsa";
+import { crearApiFalsa, entrarComo } from "../mocks/apiFalsa";
 import { productosPrueba } from "../datos-prueba";
 
 describe("data/productos.js (CRUD contra la API simulada)", () => {
+  let db;
+  const nuevo = { codigo: "SER-099", nombre: "Corte infantil", categoria: "Cortes", descripcion: "", duracion: 25, precio: 4000, precioOferta: null, stock: 10, stockCritico: 2, imagen: "/img/servicios/corte.jpg" };
+
   beforeEach(() => {
-    crearApiFalsa();
+    db = crearApiFalsa();
   });
 
-  it("obtenerProductos pide GET /productos a la API y devuelve los 7 servicios", async () => {
+  it("obtenerProductos pide GET /productos (público) y devuelve los 7 servicios", async () => {
     const productos = await obtenerProductos();
 
-    expect(window.fetch).toHaveBeenCalledWith("http://localhost:4000/productos");
+    expect(window.fetch.calls.mostRecent().args[0]).toBe("http://localhost:8080/api/v1/productos");
     expect(productos.length).toBe(7);
+    expect(productos[0].id).toBe(1);
   });
 
-  it("crearProducto hace un POST y la API le asigna un id", async () => {
-    const nuevo = await crearProducto({ codigo: "SER-099", nombre: "Corte infantil", categoria: "Cortes", duracion: 25, precio: 4000, precioOferta: null, stock: 10, stockCritico: 2 });
+  it("crearProducto hace un POST con el token del administrador y el backend asigna un id numérico", async () => {
+    entrarComo(db, "admin@duoc.cl");
 
-    expect(nuevo.id).toBeTruthy();
-    expect(window.fetch.calls.mostRecent().args[1].method).toBe("POST");
-    const guardado = await obtenerProductoPorId(nuevo.id);
-    expect(guardado.nombre).toBe("Corte infantil");
+    const resultado = await crearProducto(nuevo);
+
+    expect(resultado.ok).toBeTrue();
+    expect(resultado.estado).toBe(201);
+    expect(typeof resultado.datos.id).toBe("number");
+    expect((await obtenerProductoPorId(resultado.datos.id)).nombre).toBe("Corte infantil");
   });
 
-  it("actualizarProducto hace un PATCH solo con los campos enviados", async () => {
-    const actualizado = await actualizarProducto("1", { precio: 5500 });
+  it("actualizarProducto hace un PUT con el servicio completo", async () => {
+    entrarComo(db, "admin@duoc.cl");
+    const actual = await obtenerProductoPorId(1);
 
-    expect(window.fetch.calls.mostRecent().args[1].method).toBe("PATCH");
-    expect(actualizado.precio).toBe(5500);
-    expect(actualizado.nombre).toBe("Corte de cabello");
+    const resultado = await actualizarProducto(1, { ...actual, precio: 5500 });
+
+    const llamada = window.fetch.calls.mostRecent().args;
+    expect(llamada[1].method).toBe("PUT");
+    expect(JSON.parse(llamada[1].body).nombre).toBe("Corte de cabello");
+    expect(resultado.datos.precio).toBe(5500);
   });
 
-  it("eliminarProducto hace un DELETE y devuelve false si ya no existe", async () => {
-    expect(await eliminarProducto("2")).toBeTrue();
-    expect(await obtenerProductoPorId("2")).toBeNull();
-    expect(await eliminarProducto("2")).toBeFalse();
+  it("sin ser administrador no se puede crear (el backend responde 403 con su mensaje)", async () => {
+    entrarComo(db, "vendedor@duoc.cl");
+
+    const resultado = await crearProducto(nuevo);
+
+    expect(resultado.ok).toBeFalse();
+    expect(resultado.estado).toBe(403);
+    expect(resultado.mensaje).toBe("No tienes permiso para realizar esta acción.");
+  });
+
+  it("eliminarProducto hace un DELETE y devuelve 404 si ya no existe", async () => {
+    entrarComo(db, "admin@duoc.cl");
+
+    expect((await eliminarProducto(5)).ok).toBeTrue();
+    expect(await obtenerProductoPorId(5)).toBeNull();
+    expect((await eliminarProducto(5)).estado).toBe(404);
   });
 
   it("obtenerProductosCriticos devuelve los servicios con cupos bajo el cupo crítico", async () => {

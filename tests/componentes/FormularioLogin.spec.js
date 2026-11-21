@@ -3,7 +3,7 @@ import FormularioLogin from "@/components/tienda/FormularioLogin";
 
 describe("FormularioLogin (estado)", () => {
   it("actualiza el estado de los campos cuando el usuario escribe", () => {
-    render(<FormularioLogin onEntrar={() => true} />);
+    render(<FormularioLogin onEntrar={() => ""} />);
     const correo = screen.getByLabelText("Correo");
     const clave = screen.getByLabelText("Contraseña");
 
@@ -28,7 +28,7 @@ describe("FormularioLogin (estado)", () => {
 
   it("llama a onEntrar con el correo y la clave escritos", () => {
     const servicioSesion = jasmine.createSpyObj("ServicioSesion", ["entrar"]);
-    servicioSesion.entrar.and.returnValue(true);
+    servicioSesion.entrar.and.returnValue("");
     render(<FormularioLogin onEntrar={servicioSesion.entrar} />);
 
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "admin@duoc.cl" } });
@@ -39,8 +39,8 @@ describe("FormularioLogin (estado)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("muestra 'incorrectos' cuando onEntrar responde false", async () => {
-    const onEntrar = jasmine.createSpy("onEntrar").and.returnValue(false);
+  it("muestra el mensaje del backend que devuelve onEntrar", async () => {
+    const onEntrar = jasmine.createSpy("onEntrar").and.returnValue("Correo o contraseña incorrectos.");
     render(<FormularioLogin onEntrar={onEntrar} />);
 
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "admin@duoc.cl" } });

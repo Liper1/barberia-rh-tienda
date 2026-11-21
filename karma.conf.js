@@ -1,5 +1,6 @@
 const path = require("path");
 const fs = require("fs");
+const webpack = require("webpack");
 
 if (!process.env.CHROME_BIN && fs.existsSync("/usr/bin/google-chrome")) {
   process.env.CHROME_BIN = "/usr/bin/google-chrome";
@@ -36,6 +37,8 @@ module.exports = function (config) {
           },
         ],
       },
+      // En el navegador no existe "process": Next.js reemplaza esta variable al compilar y aquí se hace lo mismo
+      plugins: [new webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_API_URL": "undefined" })],
       resolve: {
         alias: {
           "@": path.resolve(__dirname),

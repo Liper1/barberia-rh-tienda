@@ -1,4 +1,4 @@
-import { limpiarRun, validarRut, validarCorreo, validarClave, validarTarjeta, pagoAprobado, validarRegistro, formatearPrecio } from "@/lib/validaciones";
+import { limpiarRun, validarRut, validarCorreo, validarClave, validarTarjeta, validarRegistro, formatearPrecio } from "@/lib/validaciones";
 
 describe("lib/validaciones.js", () => {
   it("validarRut acepta RUN correctos (módulo 11) y rechaza los incorrectos", () => {
@@ -24,11 +24,9 @@ describe("lib/validaciones.js", () => {
     expect(validarClave("12345678901")).toBeFalse();
   });
 
-  it("valida la tarjeta y rechaza el pago con la tarjeta de prueba", () => {
+  it("validarTarjeta exige 16 números (el pago lo simula el backend)", () => {
     expect(validarTarjeta("4111 1111 1111 1111")).toBeTrue();
     expect(validarTarjeta("4111")).toBeFalse();
-    expect(pagoAprobado("4111 1111 1111 1111")).toBeTrue();
-    expect(pagoAprobado("4000 0000 0000 0002")).toBeFalse();
   });
 
   it("validarRegistro devuelve un error por cada campo malo y ninguno si todo está bien", () => {

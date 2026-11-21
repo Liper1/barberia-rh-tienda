@@ -2,8 +2,8 @@ import { totalVendido, contarPorEstado, productosMasVendidos, ventasPorRegion, r
 import datos from "../mocks/datos-iniciales.json";
 
 describe("lib/reportes.js (cálculos del panel)", () => {
-  const rechazada = { id: 10003, estado: "Rechazada", cliente: { region: "Biobío" }, items: [{ productoId: "2", nombre: "Corte degradado", cantidad: 5 }], total: 35000 };
-  const ordenes = datos.ordenes.concat([rechazada]);
+  const rechazada = { id: 3, estado: "Rechazada", cliente: { region: "Biobío" }, items: [{ productoId: 2, nombre: "Corte degradado", cantidad: 5 }], total: 35000 };
+  const ordenes = datos.boletas.concat([rechazada]);
 
   it("el total vendido no cuenta las órdenes rechazadas", () => {
     expect(totalVendido(ordenes)).toBe(11500 + 25980);
@@ -14,7 +14,7 @@ describe("lib/reportes.js (cálculos del panel)", () => {
     const top = productosMasVendidos(ordenes, 2);
 
     expect(top.length).toBe(2);
-    expect(top[0]).toEqual({ id: "3", nombre: "Corte + barba", unidades: 2 });
+    expect(top[0]).toEqual({ id: 3, nombre: "Corte + barba", unidades: 2 });
   });
 
   it("agrupa las ventas por región de mayor a menor", () => {
