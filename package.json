@@ -7,9 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "karma start karma.conf.js",
-    "api": "json-server --watch -p 4000 datos_prueba.json",
-    "reiniciar-datos": "node -e \"require('fs').copyFileSync('tests/mocks/datos-iniciales.json','datos_prueba.json')\""
+    "test": "karma start karma.conf.js"
   },
   "dependencies": {
     "bootstrap": "^5.3.3",
@@ -28,7 +26,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "jasmine-core": "^4.6.1",
-    "json-server": "^1.0.0-beta.15",
     "karma": "^6.4.4",
     "karma-chrome-launcher": "^3.2.0",
     "karma-coverage": "^2.2.1",
