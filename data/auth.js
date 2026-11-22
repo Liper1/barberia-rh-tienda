@@ -1,5 +1,5 @@
 import { pedir, leer } from "./api";
-import { guardarSesion } from "./sesion";
+import { guardarSesion, cerrarSesion, obtenerAccessToken } from "./sesion";
 
 // Llamadas a /auth del backend (login, registro y usuario actual)
 
@@ -23,10 +23,29 @@ export async function obtenerUsuarioActual() {
   return await leer("auth/yo");
 }
 
-// Solo acepta rutas internas ("/checkout"), para no redirigir a otro sitio
-export function rutaDeVuelta(texto) {
-  if (texto && texto.startsWith("/") && !texto.startsWith("//")) {
-    return texto;
+// Cierra la sesión: avisa al backend (invalida el refresh token) y borra el navegador.
+// Si el backend no responde, igual se borra la sesión local.
+// Está aquí y no en sesion.js para que sesion.js no dependa de api.js (y api.js sí depende de sesion.js).
+export async function salir() {
+  if (obtenerAccessToken() !== null) {
+    await pedir("auth/logout", "POST");
   }
-  return null;
+  cerrarSesion();
+}
+
+// Para "?volver=": solo acepta rutas de este mismo sitio, para no redirigir a otro.
+// Se arma la URL completa y se compara el origen, así "/\evil.com" o "//evil.com" no pasan.
+export function rutaDeVuelta(texto) {
+  if (!texto) {
+    return null;
+  }
+  try {
+    const url = new URL(texto, window.location.origin);
+    if (url.origin !== window.location.origin) {
+      return null;
+    }
+    return url.pathname + url.search;
+  } catch (error) {
+    return null;
+  }
 }

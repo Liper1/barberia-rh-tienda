@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerCategorias } from "@/data/categorias";
 import { obtenerCarrito, calcularTotal, contarUnidades } from "@/data/carrito";
-import { obtenerSesion, cerrarSesion, puedeEntrarAlPanel } from "@/data/sesion";
+import { obtenerSesion, puedeEntrarAlPanel } from "@/data/sesion";
+import { salir as cerrarSesionEnServidor } from "@/data/auth";
 import { formatearPrecio } from "@/lib/validaciones";
 import { apiDisponible, URL_API } from "@/data/api";
 
@@ -44,8 +45,8 @@ export default function BarraNavegacion() {
     setCategoriasAbiertas(false);
   }
 
-  function salir() {
-    cerrarSesion();
+  async function salir() {
+    await cerrarSesionEnServidor();
     window.location.href = "/";
   }
 

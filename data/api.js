@@ -29,21 +29,43 @@ async function hacerFetch(ruta, metodo, datos, conToken) {
   }
 }
 
-// Pide un accessToken nuevo con el refreshToken. Devuelve true si resultó.
-async function renovarToken() {
-  const refresh = obtenerRefreshToken();
-  if (refresh === null) {
-    return false;
-  }
+// Pide un accessToken nuevo con el refreshToken. Devuelve:
+// - "ok": se guardaron los tokens nuevos
+// - "rechazado": el backend dijo 401/403 (el refresh ya no sirve) -> hay que cerrar la sesión
+// - "sin-conexion": no respondió o respondió 5xx -> se conserva la sesión para intentar después
+// El backend ROTA el refresh token: cada uno sirve una sola vez y la respuesta trae uno nuevo.
+async function pedirRefresh(refresh) {
   const respuesta = await hacerFetch("auth/refresh", "POST", { refreshToken: refresh }, false);
-  if (respuesta === null || !respuesta.ok) {
-    return false;
+  if (respuesta === null || respuesta.status >= 500) {
+    return "sin-conexion";
+  }
+  if (respuesta.status === 401 || respuesta.status === 403) {
+    return "rechazado";
+  }
+  if (!respuesta.ok) {
+    return "sin-conexion";
   }
   guardarSesion(await respuesta.json());
-  return true;
+  return "ok";
+}
+
+async function renovarToken() {
+  const usado = obtenerRefreshToken();
+  if (usado === null) {
+    return "rechazado";
+  }
+  const resultado = await pedirRefresh(usado);
+  // Si otra pestaña renovó primero, el refresh que usamos ya no sirve,
+  // pero en localStorage quedó el nuevo: se reintenta una vez con ese.
+  const actual = obtenerRefreshToken();
+  if (resultado === "rechazado" && actual !== null && actual !== usado) {
+    return await pedirRefresh(actual);
+  }
+  return resultado;
 }
 
 // Si varias peticiones necesitan renovar al mismo tiempo, comparten la misma renovación
+// (con la rotación, dos refresh simultáneos con el mismo token harían fallar al segundo)
 let renovacionEnCurso = null;
 
 function renovarUnaVez() {
@@ -55,10 +77,30 @@ function renovarUnaVez() {
   return renovacionEnCurso;
 }
 
-function sesionExpirada() {
+function sesionExpirada(irAlLogin) {
   cerrarSesion();
-  navegacion.irA("/login");
+  if (irAlLogin) {
+    // Al volver a entrar, regresa a la página donde estaba
+    navegacion.irA("/login?volver=" + encodeURIComponent(window.location.pathname + window.location.search));
+  }
   return { ok: false, estado: 401, datos: null, mensaje: "Tu sesión expiró. Vuelve a iniciar sesión.", errores: {} };
+}
+
+function sinConexionAlRenovar() {
+  return { ok: false, estado: 0, datos: null, mensaje: "No se pudo renovar la sesión porque el servidor no responde. Intenta de nuevo.", errores: {} };
+}
+
+// Renueva y dice qué hacer: null si se puede seguir, o el resultado de error para devolver
+async function renovarOCortar(ruta) {
+  const resultado = await renovarUnaVez();
+  if (resultado === "ok") {
+    return null;
+  }
+  if (resultado === "sin-conexion") {
+    return sinConexionAlRenovar();
+  }
+  // En el logout no se redirige: el botón ya se encarga de salir
+  return sesionExpirada(ruta !== "auth/logout");
 }
 
 // Convierte la respuesta de fetch en { ok, estado, datos, mensaje, errores }.
@@ -89,22 +131,25 @@ async function leerRespuesta(respuesta) {
 }
 
 // Llamada principal a la API. Agrega el token y, si venció o el backend responde 401,
-// renueva el token UNA vez y repite la llamada. Si no se puede renovar, cierra la sesión.
+// renueva el token UNA vez y repite la llamada. Si el backend rechaza el refresh (401/403),
+// cierra la sesión; si el servidor no responde, conserva la sesión y devuelve estado 0.
 export async function pedir(ruta, metodo = "GET", datos) {
   const conToken = !RUTAS_SIN_TOKEN.includes(ruta);
   const haySesion = obtenerRefreshToken() !== null;
 
   if (conToken && haySesion && tokenVencido(obtenerAccessToken())) {
-    if (!(await renovarUnaVez())) {
-      return sesionExpirada();
+    const corte = await renovarOCortar(ruta);
+    if (corte !== null) {
+      return corte;
     }
   }
 
   let respuesta = await hacerFetch(ruta, metodo, datos, conToken);
 
   if (conToken && haySesion && respuesta !== null && respuesta.status === 401) {
-    if (!(await renovarUnaVez())) {
-      return sesionExpirada();
+    const corte = await renovarOCortar(ruta);
+    if (corte !== null) {
+      return corte;
     }
     respuesta = await hacerFetch(ruta, metodo, datos, conToken);
   }
@@ -135,7 +180,10 @@ export async function apiDisponible() {
 export function textoDelError(resultado) {
   const detalles = [];
   for (const campo in resultado.errores) {
-    detalles.push(resultado.errores[campo]);
+    // A veces el backend repite el mismo texto en "mensaje" y en "errores": se muestra una vez
+    if (resultado.errores[campo] !== resultado.mensaje) {
+      detalles.push(resultado.errores[campo]);
+    }
   }
   if (detalles.length === 0) {
     return resultado.mensaje;

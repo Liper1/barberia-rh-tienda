@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { cerrarSesion } from "@/data/sesion";
+import { salir as cerrarSesionEnServidor } from "@/data/auth";
 import { puede } from "@/lib/permisos";
 
 // Cada enlace se muestra solo si el rol tiene el permiso (ver lib/permisos.js)
@@ -32,8 +32,8 @@ export default function MenuLateral({ sesion }) {
     );
   });
 
-  function salir() {
-    cerrarSesion();
+  async function salir() {
+    await cerrarSesionEnServidor();
     window.location.href = "/login";
   }
 
