@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { crearOrden } from "@/data/ordenes";
-import { obtenerCarrito, vaciarCarrito, calcularTotal } from "@/data/carrito";
+import { obtenerCarrito, vaciarCarrito, calcularTotal, sincronizarCarrito } from "@/data/carrito";
+import { obtenerProductos } from "@/data/productos";
 import { obtenerSesion } from "@/data/sesion";
 import { obtenerUsuarioActual } from "@/data/auth";
 import { puede } from "@/lib/permisos";
@@ -14,9 +15,15 @@ export default function Checkout() {
   const [sesion, setSesion] = useState(null);
   const [datosIniciales, setDatosIniciales] = useState(null);
   const [procesando, setProcesando] = useState(false);
+  const [avisos, setAvisos] = useState([]);
 
   useEffect(() => {
     async function cargarDatos() {
+      // Precios y servicios al día con el backend (si no se pudo leer el catálogo, no se toca el carrito)
+      const productos = await obtenerProductos();
+      if (productos.length > 0) {
+        setAvisos(sincronizarCarrito(productos));
+      }
       setCarrito(await obtenerCarrito());
       const sesionActual = await obtenerSesion();
       setSesion(sesionActual);
@@ -47,14 +54,14 @@ export default function Checkout() {
     }
     setProcesando(true);
     const cliente = {
-      nombre: datos.nombre,
-      apellidos: datos.apellidos,
-      correo: datos.correo,
+      nombre: datos.nombre.trim(),
+      apellidos: datos.apellidos.trim(),
+      correo: datos.correo.trim().toLowerCase(),
       region: datos.region,
       comuna: datos.comuna,
-      calle: datos.calle,
-      departamento: datos.departamento,
-      indicaciones: datos.indicaciones,
+      calle: datos.calle.trim(),
+      departamento: (datos.departamento || "").trim(),
+      indicaciones: (datos.indicaciones || "").trim(),
     };
     const resultado = await crearOrden(cliente, carrito, datos.tarjeta);
     if (!resultado.ok) {
@@ -80,6 +87,7 @@ export default function Checkout() {
     return (
       <div className="container py-5">
         <h1>Checkout</h1>
+        {avisos.length > 0 && <p className="alert alert-warning">{avisos.join(" ")}</p>}
         <p>Tu carrito está vacío. <Link href="/productos">Ver servicios</Link></p>
       </div>
     );
@@ -108,6 +116,11 @@ export default function Checkout() {
     );
   }
 
+  const listaAvisos = [];
+  avisos.forEach((aviso) => {
+    listaAvisos.push(<li key={aviso}>{aviso}</li>);
+  });
+
   const lineas = [];
   carrito.forEach((item) => {
     lineas.push(
@@ -121,6 +134,12 @@ export default function Checkout() {
   return (
     <div className="container py-5">
       <h1 className="mb-4">Checkout</h1>
+      {avisos.length > 0 && (
+        <div className="alert alert-warning" role="status">
+          <p className="fw-bold mb-1">Actualizamos tu carrito</p>
+          <ul className="mb-0">{listaAvisos}</ul>
+        </div>
+      )}
       <div className="row g-4">
         <div className="col-12 col-lg-7">
           {procesando && <p className="alert alert-info">Procesando el pago...</p>}

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerProductos, obtenerProductoPorId } from "@/data/productos";
-import { obtenerCarrito, agregarAlCarrito, cambiarCantidad, quitarDelCarrito, vaciarCarrito, calcularTotal } from "@/data/carrito";
+import { obtenerCarrito, agregarAlCarrito, cambiarCantidad, quitarDelCarrito, vaciarCarrito, calcularTotal, MAXIMO_POR_SERVICIO } from "@/data/carrito";
 import { formatearPrecio } from "@/lib/validaciones";
 import ListaProductos from "@/components/tienda/ListaProductos";
 import TablaCarrito from "@/components/tienda/TablaCarrito";
@@ -31,6 +31,10 @@ export default function Carrito() {
     });
     const producto = await obtenerProductoPorId(itemActual.productoId);
     const estaSumando = cantidad > itemActual.cantidad;
+    if (estaSumando && cantidad > MAXIMO_POR_SERVICIO) {
+      setMensaje("Se pueden comprar hasta " + MAXIMO_POR_SERVICIO + " unidades de cada servicio.");
+      return;
+    }
     if (estaSumando && producto !== null && cantidad > producto.stock) {
       setMensaje("No quedan más cupos de " + producto.nombre + " (disponible: " + producto.stock + ").");
       return;
