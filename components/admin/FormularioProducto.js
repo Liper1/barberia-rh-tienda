@@ -46,11 +46,15 @@ export function validarProducto(datos) {
 
   if (!esNumero(precio) || Number(precio) < 0) {
     errores.precio = "El precio es obligatorio y debe ser un número mayor o igual a 0.";
+  } else if (!Number.isInteger(Number(precio))) {
+    errores.precio = "El precio debe ser un número entero (sin decimales).";
   }
 
   if (precioOferta.trim() !== "") {
     if (!esNumero(precioOferta) || Number(precioOferta) < 0) {
       errores.precioOferta = "El precio de oferta debe ser un número mayor o igual a 0.";
+    } else if (!Number.isInteger(Number(precioOferta))) {
+      errores.precioOferta = "El precio de oferta debe ser un número entero (sin decimales).";
     } else if (esNumero(precio) && Number(precioOferta) >= Number(precio)) {
       errores.precioOferta = "El precio de oferta debe ser menor que el precio.";
     }

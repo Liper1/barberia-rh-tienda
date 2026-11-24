@@ -31,9 +31,11 @@ export default function EditarProducto({ id }) {
     );
   }
 
-  // Devuelve el error del backend para mostrarlo en el formulario, o vuelve a la lista
+  // Devuelve el error del backend para mostrarlo en el formulario, o vuelve a la lista.
+  // Se envía la "version" leída al abrir: si otra persona cambió el servicio entre medio,
+  // el backend responde 409 y el mensaje se muestra en el formulario.
   async function guardar(datos) {
-    const resultado = await actualizarProducto(producto.id, datos);
+    const resultado = await actualizarProducto(producto.id, { ...datos, version: producto.version });
     if (!resultado.ok) {
       return resultado;
     }
