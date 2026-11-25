@@ -2,15 +2,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obtenerUsuarioPorId, actualizarUsuario } from "@/data/usuarios";
-import { actualizarSesionDeUsuario } from "@/data/sesion";
+import { actualizarSesionDeUsuario, obtenerSesion } from "@/data/sesion";
 import FormularioUsuario from "./FormularioUsuario";
 
 export default function EditarUsuario({ id }) {
+  const [sesion, setSesion] = useState(null);
   const [usuario, setUsuario] = useState(null);
   const [cargado, setCargado] = useState(false);
 
   useEffect(() => {
     async function cargarDatos() {
+      setSesion(await obtenerSesion());
       setUsuario(await obtenerUsuarioPorId(id));
       setCargado(true);
     }
@@ -42,7 +44,12 @@ export default function EditarUsuario({ id }) {
   return (
     <div>
       <h1 className="h3 mb-3">Editar usuario</h1>
-      <FormularioUsuario usuarioInicial={usuario} onGuardar={guardar} permitirCambiarTipo={true} />
+      <FormularioUsuario
+        usuarioInicial={usuario}
+        onGuardar={guardar}
+        permitirCambiarTipo={true}
+        tipoBloqueado={sesion !== null && sesion.id === usuario.id}
+      />
     </div>
   );
 }

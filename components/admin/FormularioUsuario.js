@@ -9,7 +9,8 @@ import { validarRut, validarCorreo, validarClave, limpiarRun } from "@/lib/valid
 import { regiones, comunasDeRegion } from "@/data/regiones";
 
 // Al editar, el backend no devuelve la clave: si se deja vacía, se mantiene la actual
-export default function FormularioUsuario({ usuarioInicial, onGuardar, permitirCambiarTipo }) {
+// tipoBloqueado: el administrador no puede cambiar su propio tipo (el backend responde 409)
+export default function FormularioUsuario({ usuarioInicial, onGuardar, permitirCambiarTipo, tipoBloqueado }) {
   const editando = usuarioInicial ? true : false;
   const [datos, setDatos] = useState({
     run: usuarioInicial ? usuarioInicial.run : "",
@@ -142,11 +143,18 @@ export default function FormularioUsuario({ usuarioInicial, onGuardar, permitirC
           <label htmlFor="tipo" className="form-label">
             Tipo de usuario
           </label>
-          <select id="tipo" className="form-select" value={datos.tipo} onChange={(e) => cambiar("tipo", e.target.value)}>
+          <select
+            id="tipo"
+            className="form-select"
+            value={datos.tipo}
+            disabled={tipoBloqueado}
+            onChange={(e) => cambiar("tipo", e.target.value)}
+          >
             <option value="Administrador">Administrador</option>
             <option value="Vendedor">Vendedor</option>
             <option value="Cliente">Cliente</option>
           </select>
+          {tipoBloqueado && <div className="form-text">No puedes cambiar el tipo de tu propia cuenta.</div>}
         </div>
       )}
 

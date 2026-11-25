@@ -113,6 +113,7 @@ export default function BoletaOrden({ id }) {
       <p>
         Estado actual: <InsigniaEstado estado={orden.estado} />
       </p>
+      {orden.motivo && <p>Motivo: {orden.motivo}</p>}
       <div className="d-print-none">
         {mensaje && (
           <div className={"alert " + (esError ? "alert-danger" : "alert-success")} role="alert">
