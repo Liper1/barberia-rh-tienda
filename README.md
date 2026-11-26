@@ -71,12 +71,23 @@ tarjeta de 16 números se aprueba. El pago lo simula el backend.
 - `data/api.js` agrega `Authorization: Bearer <accessToken>` a cada llamada cuando hay sesión.
 - Antes de cada llamada se revisa el `exp` del accessToken (se lee el payload del JWT, sin librerías).
   Si venció, o si el backend responde **401**, se pide un token nuevo a `POST auth/refresh`
-  **una sola vez** y se repite la llamada. Si el refresh también falla, se cierra la sesión y se
-  manda al usuario a `/login`.
-- Cerrar sesión borra los tokens y los datos del usuario del navegador (el carrito se mantiene).
+  **una sola vez** y se repite la llamada.
+- El backend **rota** el refresh token: cada uno sirve una sola vez y la respuesta trae uno nuevo, que se
+  guarda en lugar del anterior. Si varias llamadas necesitan renovar a la vez, comparten una sola
+  renovación. Si otra pestaña ya renovó (el refresh usado responde 401 pero en `localStorage` hay uno
+  distinto), se reintenta una vez con el nuevo.
+- Si el backend rechaza el refresh (401/403), se cierra la sesión y se manda a `/login?volver=<página actual>`.
+  Si el servidor no responde o responde 5xx, **la sesión se conserva** y la llamada devuelve estado 0.
+- Cerrar sesión (`salir()` en `data/auth.js`) llama a `POST auth/logout` para que el backend invalide el
+  refresh token y después borra los tokens y los datos del usuario del navegador, aunque el backend no
+  responda (el carrito se mantiene).
+- `?volver=` solo acepta rutas del mismo sitio (se compara el origen con `new URL`), para que nadie arme un
+  enlace de login que redirija a otra página.
 - Para comprar hay que iniciar sesión: el checkout pide login y, al entrar, vuelve al checkout.
-- El carrito se guarda en el `localStorage` (el backend no tiene carrito). Al comprar solo se envían
-  el id del servicio y la cantidad: el backend calcula precios, total y número, y descuenta los cupos.
+- El carrito se guarda en el `localStorage` (el backend no tiene carrito), con un máximo de 99 unidades
+  por servicio (el límite del backend). Al abrir el checkout se actualizan los precios con el backend y se
+  quitan los servicios que ya no existen, con un aviso. Al comprar solo se envían el id del servicio y la
+  cantidad: el backend calcula precios, total y número (10000 + id), y descuenta los cupos.
 
 ## Permisos por rol
 
@@ -125,3 +136,9 @@ karma.conf.js      configuración de Karma, webpack, Babel y cobertura
 Cuando el backend rechaza algo, responde un JSON con `mensaje` y, si son errores de validación,
 `errores` por campo. Los formularios muestran ese mensaje arriba y marcan en rojo los campos con error
 (por ejemplo "El correo ya está registrado." o "No se puede eliminar ... porque tiene boletas").
+
+- Al editar un servicio se envía la `version` leída al abrir el formulario. Si otra persona lo cambió
+  entre medio, el backend responde 409 "El servicio fue modificado por otra persona. Recarga y vuelve a
+  intentar." y el formulario lo muestra.
+- Un administrador no puede cambiar su propio tipo (el selector aparece deshabilitado) y siempre debe quedar
+  al menos un Administrador: esos 409 se muestran en el formulario o en la lista de usuarios.
