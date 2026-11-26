@@ -17,6 +17,13 @@ describe("FormularioProducto del panel (validación y props)", () => {
     expect(conOferta.precioOferta).toBe("El precio de oferta debe ser menor que el precio.");
   });
 
+  it("validarProducto exige precios enteros", () => {
+    const errores = validarProducto({ ...valido, precio: "4000.5", precioOferta: "3000.25" });
+
+    expect(errores.precio).toBe("El precio debe ser un número entero (sin decimales).");
+    expect(errores.precioOferta).toBe("El precio de oferta debe ser un número entero (sin decimales).");
+  });
+
   it("al editar, muestra los datos del producto recibido por props", () => {
     const producto = { codigo: "SER-004", nombre: "Arreglo de barba", descripcion: "Recorte y forma", duracion: 20, precio: 4500, precioOferta: null, stock: 35, stockCritico: 8, categoria: "Barba", imagen: "/img/servicios/arreglo-barba.jpg" };
     render(<FormularioProducto productoInicial={producto} categorias={datosApi.categorias} onGuardar={() => {}} />);

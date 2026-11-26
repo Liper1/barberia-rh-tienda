@@ -34,7 +34,7 @@ describe("data/api.js (llamadas al backend)", () => {
     expect(resultado.datos.length).toBe(4);
   });
 
-  it("si el backend responde un error, devuelve el estado y el mensaje (y leer devuelve null)", async () => {
+  it("propaga el estado y el mensaje del error que responde el backend (y leer devuelve null)", async () => {
     entrarComo(db, "vendedor@duoc.cl");
 
     const resultado = await pedir("productos", "POST", { nombre: "x" });
@@ -45,14 +45,14 @@ describe("data/api.js (llamadas al backend)", () => {
     expect(await leer("usuarios")).toBeNull();
   });
 
-  it("sin sesión una ruta protegida responde 401 y no intenta renovar", async () => {
+  it("sin sesión, un 401 se devuelve tal cual y no intenta renovar", async () => {
     const resultado = await pedir("boletas");
 
     expect(resultado.estado).toBe(401);
     expect(window.fetch.calls.count()).toBe(1);
   });
 
-  it("DELETE con 204 (sin cuerpo) se considera correcto", async () => {
+  it("una respuesta 204 sin cuerpo (DELETE) se lee como correcta sin romper el JSON", async () => {
     entrarComo(db, "admin@duoc.cl");
 
     const resultado = await pedir("boletas/2", "DELETE");
@@ -84,5 +84,7 @@ describe("data/api.js (llamadas al backend)", () => {
     expect(textoDelError(resultado)).toBe("Hay datos inválidos en la solicitud: Solo se aceptan correos @duoc.cl, @profesor.duoc.cl o @gmail.com.");
     expect(erroresPorCampo(resultado)).toEqual({ correo: "Solo se aceptan correos @duoc.cl, @profesor.duoc.cl o @gmail.com." });
     expect(textoDelError({ mensaje: "El correo ya está registrado.", errores: {} })).toBe("El correo ya está registrado.");
+    const repetido = "Se pueden comprar hasta 99 unidades de cada servicio.";
+    expect(textoDelError({ mensaje: repetido, errores: { items: repetido } })).toBe(repetido);
   });
 });

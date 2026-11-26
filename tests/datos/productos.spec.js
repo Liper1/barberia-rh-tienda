@@ -51,7 +51,20 @@ describe("data/productos.js (CRUD contra la API simulada)", () => {
     expect(resultado.datos.precio).toBe(5500);
   });
 
-  it("sin ser administrador no se puede crear (el backend responde 403 con su mensaje)", async () => {
+  it("envía la version leída y propaga el 409 si otra persona cambió el servicio", async () => {
+    entrarComo(db, "admin@duoc.cl");
+    const leido = await obtenerProductoPorId(1);
+    // Otra persona edita primero
+    await actualizarProducto(1, { ...leido, precio: 5100 });
+
+    const resultado = await actualizarProducto(1, { ...leido, precio: 5200 });
+
+    expect(JSON.parse(window.fetch.calls.mostRecent().args[1].body).version).toBe(leido.version);
+    expect(resultado.estado).toBe(409);
+    expect(resultado.mensaje).toBe("El servicio fue modificado por otra persona. Recarga y vuelve a intentar.");
+  });
+
+  it("sin ser administrador propaga el 403 y el mensaje del backend", async () => {
     entrarComo(db, "vendedor@duoc.cl");
 
     const resultado = await crearProducto(nuevo);

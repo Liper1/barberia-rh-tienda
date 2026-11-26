@@ -11,7 +11,8 @@
       "precioOferta": null,
       "stock": 40,
       "stockCritico": 8,
-      "imagen": "/img/servicios/corte.jpg"
+      "imagen": "/img/servicios/corte.jpg",
+      "version": 0
     },
     {
       "id": 2,
@@ -24,7 +25,8 @@
       "precioOferta": null,
       "stock": 30,
       "stockCritico": 6,
-      "imagen": "/img/servicios/degradado.jpg"
+      "imagen": "/img/servicios/degradado.jpg",
+      "version": 0
     },
     {
       "id": 3,
@@ -37,7 +39,8 @@
       "precioOferta": 8990,
       "stock": 20,
       "stockCritico": 5,
-      "imagen": "/img/servicios/corte-barba.jpg"
+      "imagen": "/img/servicios/corte-barba.jpg",
+      "version": 0
     },
     {
       "id": 4,
@@ -50,7 +53,8 @@
       "precioOferta": null,
       "stock": 35,
       "stockCritico": 8,
-      "imagen": "/img/servicios/arreglo-barba.jpg"
+      "imagen": "/img/servicios/arreglo-barba.jpg",
+      "version": 0
     },
     {
       "id": 5,
@@ -63,7 +67,8 @@
       "precioOferta": 5000,
       "stock": 4,
       "stockCritico": 5,
-      "imagen": "/img/servicios/afeitado.jpg"
+      "imagen": "/img/servicios/afeitado.jpg",
+      "version": 0
     },
     {
       "id": 6,
@@ -76,7 +81,8 @@
       "precioOferta": null,
       "stock": 25,
       "stockCritico": 5,
-      "imagen": "/img/servicios/perfilado.jpg"
+      "imagen": "/img/servicios/perfilado.jpg",
+      "version": 0
     },
     {
       "id": 7,
@@ -89,7 +95,8 @@
       "precioOferta": null,
       "stock": 0,
       "stockCritico": 3,
-      "imagen": "/img/servicios/toalla-caliente.jpg"
+      "imagen": "/img/servicios/toalla-caliente.jpg",
+      "version": 0
     }
   ],
   "categorias": [

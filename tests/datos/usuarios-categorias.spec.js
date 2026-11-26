@@ -26,6 +26,15 @@ describe("data/usuarios.js, data/categorias.js y registro", () => {
     expect((await obtenerUsuarios()).length).toBe(4);
   });
 
+  it("propaga el 409 cuando el administrador intenta cambiar su propio tipo", async () => {
+    const admin = entrarComo(db, "admin@duoc.cl");
+
+    const resultado = await actualizarUsuario(admin.id, { ...admin, tipo: "Cliente", clave: "" });
+
+    expect(resultado.estado).toBe(409);
+    expect(resultado.mensaje).toBe("No puedes cambiar tu propio tipo de usuario.");
+  });
+
   it("un cliente puede ver su perfil pero no la lista ni el perfil de otro", async () => {
     entrarComo(db, "cliente@gmail.com");
 

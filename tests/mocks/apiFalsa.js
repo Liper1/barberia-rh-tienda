@@ -2,8 +2,10 @@ import datosIniciales from "./datos-iniciales.json";
 import { guardarSesion } from "@/data/sesion";
 
 // API falsa que imita al backend Spring Boot (http://localhost:8080/api/v1/):
-// ids numéricos, JWT con access y refresh token, 401 sin token, 403 por rol,
-// y la compra (POST boletas) calculada en el "servidor".
+// ids numéricos, JWT con access y refresh token (el refresh rota y el logout lo invalida),
+// 401 sin token, 403 por rol, 409 por version vieja o cupos, y la compra (POST boletas)
+// calculada en el "servidor". Así las pruebas revisan lo que el FRONTEND envía y cómo
+// usa las respuestas; las reglas de negocio reales se prueban en el backend.
 export const URL_FALSA = "http://localhost:8080/api/v1/";
 
 // Solo para las pruebas: el backend real guarda las claves cifradas con BCrypt
@@ -17,8 +19,8 @@ const CLAVES = {
 const TARJETA_RECHAZADA = "4000000000000002";
 
 // JWT de mentira: solo importa el payload. La firma no se revisa en las pruebas.
-export function crearTokenFalso(usuario, uso, segundos) {
-  const payload = { sub: String(usuario.id), tipo: usuario.tipo, uso: uso, exp: Math.floor(Date.now() / 1000) + segundos };
+export function crearTokenFalso(usuario, uso, segundos, version) {
+  const payload = { sub: String(usuario.id), tipo: usuario.tipo, uso: uso, ver: version || 0, exp: Math.floor(Date.now() / 1000) + segundos };
   const base = btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   return "cabecera." + base + ".firma";
 }
@@ -69,10 +71,16 @@ function siguienteId(lista) {
   return mayor + 1;
 }
 
-function tokensDe(usuario) {
+// Como en el backend: cada usuario tiene una versión de token; el refresh solo sirve
+// si trae la versión actual, y renovar o hacer logout la sube.
+function versionDe(db, usuario) {
+  return db.versionToken[usuario.id] || 0;
+}
+
+function tokensDe(db, usuario) {
   return {
     accessToken: crearTokenFalso(usuario, "access", 900),
-    refreshToken: crearTokenFalso(usuario, "refresh", 7 * 24 * 3600),
+    refreshToken: crearTokenFalso(usuario, "refresh", 7 * 24 * 3600, versionDe(db, usuario)),
     tipoToken: "Bearer",
     expiraEn: 900,
     usuario: usuario,
@@ -87,7 +95,7 @@ export function entrarComo(db, correo) {
       usuario = u;
     }
   });
-  guardarSesion(tokensDe(usuario));
+  guardarSesion(tokensDe(db, usuario));
   return usuario;
 }
 
@@ -97,6 +105,11 @@ function crearBoleta(db, cuerpo, usuario) {
   let total = 0;
   for (let i = 0; i < cuerpo.items.length; i++) {
     const item = cuerpo.items[i];
+    if (item.cantidad < 1 || item.cantidad > 99) {
+      const errores = {};
+      errores["items[" + i + "].cantidad"] = "Se pueden comprar hasta 99 unidades de cada servicio.";
+      return error(400, "Hay datos inválidos en la solicitud", errores);
+    }
     const producto = buscarPorId(db.productos, item.productoId);
     if (producto === null) {
       return error(404, "No existe el servicio con id " + item.productoId + ".");
@@ -118,15 +131,13 @@ function crearBoleta(db, cuerpo, usuario) {
     items.forEach((item) => {
       const producto = buscarPorId(db.productos, item.productoId);
       producto.stock = producto.stock - item.cantidad;
+      producto.version = producto.version + 1;
     });
   }
-  let numero = 10000;
-  db.boletas.forEach((b) => {
-    numero = Math.max(numero, b.numero);
-  });
+  const id = siguienteId(db.boletas);
   const boleta = {
-    id: siguienteId(db.boletas),
-    numero: numero + 1,
+    id: id,
+    numero: 10000 + id,
     fecha: "2026-11-30",
     usuarioId: usuario.id,
     estado: motivo === "" ? "Pagada" : "Rechazada",
@@ -137,6 +148,29 @@ function crearBoleta(db, cuerpo, usuario) {
   };
   db.boletas.push(boleta);
   return respuesta(201, boleta);
+}
+
+// PATCH de estado: rechazar devuelve los cupos; reactivar los descuenta (409 si no alcanzan)
+function cambiarEstado(db, boleta, estado) {
+  const estabaRechazada = boleta.estado === "Rechazada";
+  const quedaRechazada = estado === "Rechazada";
+  if (estabaRechazada && !quedaRechazada) {
+    for (let i = 0; i < boleta.items.length; i++) {
+      if (buscarPorId(db.productos, boleta.items[i].productoId).stock < boleta.items[i].cantidad) {
+        return error(409, "No quedan cupos suficientes para reactivar la boleta.");
+      }
+    }
+  }
+  if (estabaRechazada !== quedaRechazada) {
+    const signo = quedaRechazada ? 1 : -1;
+    boleta.items.forEach((item) => {
+      const producto = buscarPorId(db.productos, item.productoId);
+      producto.stock = producto.stock + signo * item.cantidad;
+    });
+  }
+  boleta.estado = estado;
+  boleta.motivo = quedaRechazada ? "Rechazada por el administrador." : "";
+  return respuesta(200, boleta);
 }
 
 // Reglas de rol como en los @PreAuthorize del backend
@@ -162,8 +196,12 @@ export function crearApiFalsa() {
   const db = JSON.parse(JSON.stringify(datosIniciales));
   // Si se pone en true, el "servidor" rechaza el refresh token (por ejemplo, usuario borrado)
   db.rechazarRefresh = false;
+  // Si se pone en true, el refresh responde 503 (servidor caído)
+  db.refreshCaido = false;
+  db.versionToken = {};
 
-  spyOn(window, "fetch").and.callFake(async (url, opciones) => {
+  // Responde como el backend. Queda en db.responder para que una prueba pueda envolverlo.
+  const responder = async (url, opciones) => {
     const metodo = opciones && opciones.method ? opciones.method : "GET";
     const cuerpo = opciones && opciones.body ? JSON.parse(opciones.body) : undefined;
     const cabeceras = opciones && opciones.headers ? opciones.headers : {};
@@ -184,17 +222,20 @@ export function crearApiFalsa() {
       if (usuario === null) {
         return error(401, "Correo o contraseña incorrectos.");
       }
-      return respuesta(200, tokensDe(usuario));
+      return respuesta(200, tokensDe(db, usuario));
     }
     if (camino === "auth/refresh") {
-      const payload = leerToken(cuerpo.refreshToken, "refresh");
-      if (payload === null || db.rechazarRefresh) {
-        return error(401, "Token inválido o expirado.");
+      if (db.refreshCaido) {
+        return error(503, "Servicio no disponible");
       }
-      const usuario = buscarPorId(db.usuarios, Number(payload.sub));
-      const nuevos = tokensDe(usuario);
-      nuevos.refreshToken = cuerpo.refreshToken;
-      return respuesta(200, nuevos);
+      const payload = leerToken(cuerpo.refreshToken, "refresh");
+      const usuario = payload !== null ? buscarPorId(db.usuarios, Number(payload.sub)) : null;
+      if (usuario === null || db.rechazarRefresh || (payload.ver || 0) !== versionDe(db, usuario)) {
+        return error(401, "La sesión ya no es válida. Inicia sesión de nuevo.");
+      }
+      // Rotación: el refresh usado deja de servir y se entrega uno nuevo
+      db.versionToken[usuario.id] = versionDe(db, usuario) + 1;
+      return respuesta(200, tokensDe(db, usuario));
     }
     if (camino === "auth/registro") {
       let repetido = false;
@@ -224,7 +265,7 @@ export function crearApiFalsa() {
 
     const lista = db[coleccion];
     const esPublico = metodo === "GET" && (coleccion === "productos" || coleccion === "categorias");
-    if (camino !== "auth/yo" && !Array.isArray(lista)) {
+    if (camino !== "auth/yo" && camino !== "auth/logout" && !Array.isArray(lista)) {
       return error(404, "La ruta no existe");
     }
     if (!esPublico && usuario === null) {
@@ -232,6 +273,10 @@ export function crearApiFalsa() {
     }
     if (camino === "auth/yo") {
       return respuesta(200, usuario);
+    }
+    if (camino === "auth/logout") {
+      db.versionToken[usuario.id] = versionDe(db, usuario) + 1;
+      return respuesta(204);
     }
     if (!esPublico && !rolPermitido(usuario, coleccion, metodo, id)) {
       return error(403, "No tienes permiso para realizar esta acción.");
@@ -270,6 +315,18 @@ export function crearApiFalsa() {
     if (coleccion === "boletas" && usuario.tipo === "Cliente" && encontrado.usuarioId !== usuario.id) {
       return error(403, "No tienes permiso para realizar esta acción.");
     }
+    if (coleccion === "productos" && metodo === "PUT") {
+      if (cuerpo.version !== undefined && cuerpo.version !== null && cuerpo.version !== encontrado.version) {
+        return error(409, "El servicio fue modificado por otra persona. Recarga y vuelve a intentar.");
+      }
+      cuerpo.version = encontrado.version + 1;
+    }
+    if (coleccion === "usuarios" && metodo === "PUT" && id === usuario.id && cuerpo.tipo && cuerpo.tipo !== encontrado.tipo) {
+      return error(409, "No puedes cambiar tu propio tipo de usuario.");
+    }
+    if (coleccion === "boletas" && metodo === "PATCH") {
+      return cambiarEstado(db, encontrado, cuerpo.estado);
+    }
     if (metodo === "PUT" || metodo === "PATCH") {
       for (const campo in cuerpo) {
         if (campo !== "clave") {
@@ -282,7 +339,9 @@ export function crearApiFalsa() {
       return respuesta(204);
     }
     return respuesta(200, encontrado);
-  });
+  };
 
+  db.responder = responder;
+  spyOn(window, "fetch").and.callFake(responder);
   return db;
 }

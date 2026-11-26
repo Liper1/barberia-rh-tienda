@@ -8,9 +8,9 @@ import {
   leerPayload,
   puedeEntrarAlPanel,
 } from "@/data/sesion";
-import { iniciarSesion } from "@/data/auth";
+import { iniciarSesion, salir, rutaDeVuelta } from "@/data/auth";
 import { obtenerOrdenes } from "@/data/ordenes";
-import { navegacion } from "@/data/api";
+import { navegacion, pedir } from "@/data/api";
 import { crearApiFalsa, crearTokenFalso, URL_FALSA } from "../mocks/apiFalsa";
 
 describe("data/sesion.js y data/auth.js (sesión con JWT en el navegador)", () => {
@@ -93,6 +93,109 @@ describe("data/sesion.js y data/auth.js (sesión con JWT en el navegador)", () =
     expect(tokenVencido(null)).toBeTrue();
   });
 
+  it("el refresh rota: se guarda el refreshToken NUEVO que devuelve el backend", async () => {
+    guardarSesion({
+      accessToken: crearTokenFalso(cliente, "access", -60),
+      refreshToken: crearTokenFalso(cliente, "refresh", 3600),
+      usuario: cliente,
+    });
+    const refreshViejo = obtenerRefreshToken();
+
+    await obtenerOrdenes();
+
+    const enviado = JSON.parse(window.fetch.calls.first().args[1].body).refreshToken;
+    expect(enviado).toBe(refreshViejo);
+    expect(obtenerRefreshToken()).not.toBe(refreshViejo);
+    expect(leerPayload(obtenerRefreshToken()).ver).toBe(1);
+  });
+
+  it("si otra pestaña ya renovó, reintenta con el refreshToken nuevo de localStorage en vez de cerrar la sesión", async () => {
+    guardarSesion({
+      accessToken: crearTokenFalso(cliente, "access", -60),
+      refreshToken: crearTokenFalso(cliente, "refresh", 3600, 0),
+      usuario: cliente,
+    });
+    // Justo cuando esta pestaña pide el refresh, la otra ya lo había rotado y guardado el suyo
+    let primera = true;
+    window.fetch.and.callFake(async (url, opciones) => {
+      if (primera && url.endsWith("auth/refresh")) {
+        primera = false;
+        db.versionToken[3] = 1;
+        localStorage.setItem("refreshToken", crearTokenFalso(cliente, "refresh", 3600, 1));
+      }
+      return db.responder(url, opciones);
+    });
+
+    const ordenes = await obtenerOrdenes();
+
+    expect(urlsLlamadas()).toEqual(["auth/refresh", "auth/refresh", "boletas"]);
+    expect(ordenes.length).toBe(1);
+    expect(obtenerSesion()).toEqual(cliente);
+    expect(navegacion.irA).not.toHaveBeenCalled();
+  });
+
+  it("si el servidor no responde al renovar (red o 5xx), NO cierra la sesión y devuelve estado 0", async () => {
+    guardarSesion({
+      accessToken: crearTokenFalso(cliente, "access", -60),
+      refreshToken: crearTokenFalso(cliente, "refresh", 3600),
+      usuario: cliente,
+    });
+    db.refreshCaido = true;
+
+    const resultado = await pedir("boletas");
+
+    expect(resultado.ok).toBeFalse();
+    expect(resultado.estado).toBe(0);
+    expect(obtenerSesion()).toEqual(cliente);
+    expect(navegacion.irA).not.toHaveBeenCalled();
+
+    window.fetch.and.returnValue(Promise.reject(new TypeError("Failed to fetch")));
+    expect((await pedir("boletas")).estado).toBe(0);
+    expect(obtenerSesion()).toEqual(cliente);
+  });
+
+  it("salir() llama a auth/logout con el token y después borra la sesión", async () => {
+    await iniciarSesion("cliente@gmail.com", "cliente1");
+    const token = obtenerAccessToken();
+
+    await salir();
+
+    const llamada = window.fetch.calls.mostRecent().args;
+    expect(llamada[0]).toBe(URL_FALSA + "auth/logout");
+    expect(llamada[1].method).toBe("POST");
+    expect(llamada[1].headers.Authorization).toBe("Bearer " + token);
+    expect(obtenerSesion()).toBeNull();
+    expect(obtenerAccessToken()).toBeNull();
+  });
+
+  it("salir() borra la sesión aunque el backend no responda", async () => {
+    await iniciarSesion("cliente@gmail.com", "cliente1");
+    window.fetch.and.returnValue(Promise.reject(new TypeError("Failed to fetch")));
+
+    await salir();
+
+    expect(obtenerSesion()).toBeNull();
+    expect(navegacion.irA).not.toHaveBeenCalled();
+  });
+
+  it("rutaDeVuelta solo acepta rutas del mismo sitio", () => {
+    expect(rutaDeVuelta("/checkout")).toBe("/checkout");
+    expect(rutaDeVuelta("/admin/ordenes?estado=Pagada")).toBe("/admin/ordenes?estado=Pagada");
+    expect(rutaDeVuelta("//evil.com")).toBeNull();
+    expect(rutaDeVuelta("/\\evil.com")).toBeNull();
+    expect(rutaDeVuelta("/\t/evil.com")).toBeNull();
+    expect(rutaDeVuelta("https://evil.com/checkout")).toBeNull();
+    expect(rutaDeVuelta("javascript:alert(1)")).toBeNull();
+    expect(rutaDeVuelta("")).toBeNull();
+    expect(rutaDeVuelta(null)).toBeNull();
+  });
+
+  it("rutaDeVuelta con ?volver= codificado (%5C y %09) tampoco sale del sitio", () => {
+    expect(rutaDeVuelta(new URLSearchParams("volver=/%5Cevil.com").get("volver"))).toBeNull();
+    expect(rutaDeVuelta(new URLSearchParams("volver=/%09/evil.com").get("volver"))).toBeNull();
+    expect(rutaDeVuelta(new URLSearchParams("volver=%2Fcheckout").get("volver"))).toBe("/checkout");
+  });
+
   it("si el access token venció, primero lo renueva con auth/refresh y después hace la llamada", async () => {
     guardarSesion({
       accessToken: crearTokenFalso(cliente, "access", -60),
@@ -124,7 +227,7 @@ describe("data/sesion.js y data/auth.js (sesión con JWT en el navegador)", () =
     expect(ordenes.length).toBe(1);
   });
 
-  it("si el refresh también falla, cierra la sesión y manda a /login", async () => {
+  it("si el backend rechaza el refresh (401), cierra la sesión y manda a /login?volver=<página actual>", async () => {
     guardarSesion({
       accessToken: crearTokenFalso(cliente, "access", -60),
       refreshToken: crearTokenFalso(cliente, "refresh", 3600),
@@ -137,7 +240,8 @@ describe("data/sesion.js y data/auth.js (sesión con JWT en el navegador)", () =
     expect(ordenes).toEqual([]);
     expect(urlsLlamadas()).toEqual(["auth/refresh"]);
     expect(obtenerSesion()).toBeNull();
-    expect(navegacion.irA).toHaveBeenCalledWith("/login");
+    const destino = "/login?volver=" + encodeURIComponent(window.location.pathname + window.location.search);
+    expect(navegacion.irA).toHaveBeenCalledWith(destino);
   });
 
   it("al panel solo entran Administrador y Vendedor", () => {
