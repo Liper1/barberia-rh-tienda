@@ -49,6 +49,12 @@ async function pedirRefresh(refresh) {
   return "ok";
 }
 
+const ESPERA_OTRA_PESTANA_MS = 800;
+
+function esperar(ms) {
+  return new Promise((resolver) => setTimeout(resolver, ms));
+}
+
 async function renovarToken() {
   const usado = obtenerRefreshToken();
   if (usado === null) {
@@ -57,7 +63,12 @@ async function renovarToken() {
   const resultado = await pedirRefresh(usado);
   // Si otra pestaña renovó primero, el refresh que usamos ya no sirve,
   // pero en localStorage quedó el nuevo: se reintenta una vez con ese.
-  const actual = obtenerRefreshToken();
+  // La otra pestaña puede tardar un poco en guardarlo, por eso se espera un momento antes de rendirse.
+  let actual = obtenerRefreshToken();
+  if (resultado === "rechazado" && actual === usado) {
+    await esperar(ESPERA_OTRA_PESTANA_MS);
+    actual = obtenerRefreshToken();
+  }
   if (resultado === "rechazado" && actual !== null && actual !== usado) {
     return await pedirRefresh(actual);
   }
