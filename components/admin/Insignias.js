@@ -1,14 +1,25 @@
+import { NOMBRE_ROL } from "@/lib/permisos";
+
+const COLORES = {
+  Pendiente: "warning",
+  Confirmada: "success",
+  Completada: "primary",
+  Cancelada: "secondary",
+  Pagado: "success",
+  Rechazado: "danger",
+  Reembolsado: "info",
+};
+
 export function InsigniaEstado({ estado }) {
-  let color = "secondary";
-  if (estado === "Pagada") color = "success";
-  if (estado === "Atendida") color = "primary";
-  if (estado === "Rechazada") color = "danger";
-  return <span className={"badge text-bg-" + color}>{estado}</span>;
+  if (!estado) {
+    return null;
+  }
+  return <span className={"badge text-bg-" + (COLORES[estado] || "secondary")}>{estado}</span>;
 }
 
-export function InsigniaTipo({ tipo }) {
+export function InsigniaRol({ rol }) {
   let color = "secondary";
-  if (tipo === "Administrador") color = "dark";
-  if (tipo === "Vendedor") color = "warning";
-  return <span className={"badge text-bg-" + color}>{tipo}</span>;
+  if (rol === "ADMIN") color = "dark";
+  if (rol === "BARBERO") color = "warning";
+  return <span className={"badge text-bg-" + color}>{NOMBRE_ROL[rol] || rol}</span>;
 }

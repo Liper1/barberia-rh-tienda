@@ -1,10 +1,8 @@
 const AVISOS = {
-  "producto-creado": "Servicio creado correctamente.",
-  "producto-editado": "Servicio actualizado correctamente.",
-  "categoria-creada": "Categoría creada correctamente.",
-  "categoria-editada": "Categoría actualizada correctamente.",
-  "usuario-creado": "Usuario creado correctamente.",
-  "usuario-editado": "Usuario actualizado correctamente.",
+  "servicio-creado": "Servicio creado correctamente.",
+  "servicio-editado": "Servicio actualizado correctamente.",
+  "barbero-creado": "Barbero creado correctamente.",
+  "barbero-editado": "Barbero actualizado correctamente.",
 };
 
 export default function AvisoPanel({ aviso }) {

@@ -26,15 +26,15 @@ export default function Nosotros() {
       <div className="row align-items-center g-4 mb-5">
         <div className="col-12 col-md-6">
           <p>
-            Barbería R&amp;H nació como un local de barrio donde se atiende con hora y sin apuro. Ahora los cortes, el arreglo
-            de barba y los tratamientos se pueden pagar en línea y agendar con el número de orden.
+            Barbería R&amp;H nació como un local de barrio donde se atiende con hora y sin apuro. Ahora eliges el servicio, el barbero
+            y la hora desde la web, y la pagas en línea.
           </p>
           <p>
-            Esta tienda online continúa el sistema de agenda de la barbería del semestre anterior y suma el catálogo de
-            servicios, el carrito de compras y el panel de administración.
+            Esta web usa los microservicios de la agenda de la barbería: catálogo de servicios, barberos con sus
+            horarios, citas y pagos, más un panel para la administración.
           </p>
           <p className="mb-0">
-            Cada servicio tiene cupos semanales, así que siempre sabes si alcanzas a atenderte esta semana.
+            Solo ves las horas que el barbero tiene libres, así que no hay choques de agenda.
           </p>
         </div>
         <div className="col-12 col-md-6">

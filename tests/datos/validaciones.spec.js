@@ -1,4 +1,4 @@
-import { limpiarRun, validarRut, validarCorreo, validarClave, validarTarjeta, validarRegistro, formatearPrecio } from "@/lib/validaciones";
+import { limpiarRun, validarRut, validarCorreo, validarClave, validarTarjeta, validarRegistro, validarPago, validarVencimiento, validarTelefono, formatearPrecio } from "@/lib/validaciones";
 
 describe("lib/validaciones.js", () => {
   it("validarRut acepta RUN correctos (módulo 11) y rechaza los incorrectos", () => {
@@ -18,10 +18,10 @@ describe("lib/validaciones.js", () => {
     expect(validarCorreo("sin-arroba.cl")).toBeFalse();
   });
 
-  it("validarClave exige entre 4 y 10 caracteres", () => {
-    expect(validarClave("1234")).toBeTrue();
-    expect(validarClave("123")).toBeFalse();
-    expect(validarClave("12345678901")).toBeFalse();
+  it("validarClave exige entre 6 y 20 caracteres (el backend pide mínimo 6)", () => {
+    expect(validarClave("123456")).toBeTrue();
+    expect(validarClave("12345")).toBeFalse();
+    expect(validarClave("123456789012345678901")).toBeFalse();
   });
 
   it("validarTarjeta exige 16 números (el pago lo simula el backend)", () => {
@@ -31,13 +31,24 @@ describe("lib/validaciones.js", () => {
 
   it("validarRegistro devuelve un error por cada campo malo y ninguno si todo está bien", () => {
     const correcto = {
-      run: "1901102K", nombre: "Ana", apellidos: "Pérez", correo: "ana@gmail.com", clave: "clave1", confirmarClave: "clave1",
-      region: "Biobío", comuna: "Concepción", direccion: "Calle 1",
+      rut: "1901102-K", nombres: "Ana", apellidos: "Pérez", telefono: "+56912345678", correo: "ana@gmail.com", clave: "clave1", confirmarClave: "clave1",
     };
     expect(Object.keys(validarRegistro(correcto)).length).toBe(0);
 
-    const errores = validarRegistro({ ...correcto, run: "111", correo: "ana@yahoo.com", confirmarClave: "otra" });
-    expect(Object.keys(errores).sort()).toEqual(["confirmarClave", "correo", "run"]);
+    const errores = validarRegistro({ ...correcto, rut: "111", correo: "ana@yahoo.com", confirmarClave: "otra", telefono: "12" });
+    expect(Object.keys(errores).sort()).toEqual(["confirmarClave", "correo", "rut", "telefono"]);
+    expect(validarTelefono("9 1234 5678")).toBeTrue();
+  });
+
+  it("validarPago revisa medio, titular, tarjeta, vencimiento y CVV", () => {
+    const hoy = new Date(2026, 11, 1);
+    const correcto = { metodoPagoId: "1", titular: "Ana Pérez", tarjeta: "4111 1111 1111 1111", vencimiento: "12/26", cvv: "123" };
+    expect(validarPago(correcto, hoy)).toEqual({});
+
+    const errores = validarPago({ metodoPagoId: "", titular: " ", tarjeta: "4111", vencimiento: "11/26", cvv: "12" }, hoy);
+    expect(Object.keys(errores).sort()).toEqual(["cvv", "metodoPagoId", "tarjeta", "titular", "vencimiento"]);
+    expect(validarVencimiento("13/30", hoy)).toBeFalse();
+    expect(validarVencimiento("01/27", hoy)).toBeTrue();
   });
 
   it("formatearPrecio usa el formato chileno", () => {

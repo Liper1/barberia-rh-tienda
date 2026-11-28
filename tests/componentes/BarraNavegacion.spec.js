@@ -1,23 +1,13 @@
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import BarraNavegacion from "@/components/tienda/BarraNavegacion";
-import { agregarAlCarrito } from "@/data/carrito";
 import { cerrarSesion } from "@/data/sesion";
 import { crearApiFalsa, entrarComo } from "../mocks/apiFalsa";
-import { productosPrueba } from "../datos-prueba";
 
-describe("BarraNavegacion (estado del menú, sesión y datos de la API)", () => {
+describe("BarraNavegacion (menú y sesión)", () => {
   let db;
 
   beforeEach(() => {
     db = crearApiFalsa();
-  });
-
-  it("el buscador es un formulario que envía ?buscar= a /productos", () => {
-    const { container } = render(<BarraNavegacion />);
-
-    const formulario = container.querySelector("form[role=search]");
-    expect(formulario.getAttribute("action")).toBe("/productos");
-    expect(screen.getByRole("searchbox", { name: "Buscar" }).getAttribute("name")).toBe("buscar");
   });
 
   it("el botón de menú abre y cierra el menú en celular", () => {
@@ -31,20 +21,38 @@ describe("BarraNavegacion (estado del menú, sesión y datos de la API)", () => 
     expect(boton.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("muestra el nombre y el enlace al panel cuando hay un administrador conectado", async () => {
+  it("sin sesión muestra Agendar hora, Iniciar sesión y Crear cuenta", async () => {
+    render(<BarraNavegacion />);
+
+    expect((await screen.findByRole("link", { name: "Agendar hora" })).getAttribute("href")).toBe("/agendar");
+    expect(screen.getByRole("link", { name: "Iniciar sesión" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Mis horas" })).toBeNull();
+  });
+
+  it("el administrador ve el enlace al panel y no ve Mis horas ni Agendar", async () => {
     entrarComo(db, "admin@duoc.cl");
     render(<BarraNavegacion />);
 
     expect(await screen.findByText("Hola, Felipe")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Panel" }).getAttribute("href")).toBe("/admin");
-    expect(screen.queryByRole("link", { name: "Iniciar sesión" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Mis horas" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Agendar hora" })).toBeNull();
   });
 
-  it("un cliente conectado no ve el enlace al panel", async () => {
+  it("el barbero entra al panel por sus citas", async () => {
+    entrarComo(db, "barbero@duoc.cl");
+    render(<BarraNavegacion />);
+
+    expect(await screen.findByText("Hola, Pedro")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Panel" }).getAttribute("href")).toBe("/admin/citas");
+  });
+
+  it("el cliente ve Mis horas y no el panel", async () => {
     entrarComo(db, "cliente@gmail.com");
     render(<BarraNavegacion />);
 
     expect(await screen.findByText("Hola, Matías")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Mis horas" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Panel" })).toBeNull();
   });
 
@@ -60,21 +68,10 @@ describe("BarraNavegacion (estado del menú, sesión y datos de la API)", () => 
     expect(await screen.findByRole("link", { name: "Iniciar sesión" })).toBeTruthy();
   });
 
-  it("muestra las categorías de la API en el menú", async () => {
+  it("avisa si el gateway no responde", async () => {
+    window.fetch.and.returnValue(Promise.reject(new TypeError("Failed to fetch")));
     render(<BarraNavegacion />);
 
-    expect(await screen.findByRole("link", { name: "Tratamientos" })).toBeTruthy();
-  });
-
-  it("actualiza el total cuando se agrega algo al carrito", async () => {
-    render(<BarraNavegacion />);
-    await screen.findByRole("link", { name: "Cortes" });
-    expect(screen.getByRole("link", { name: /Carrito/ }).textContent).toBe("Carrito (0) $0");
-
-    await act(async () => {
-      agregarAlCarrito(productosPrueba[0]);
-    });
-
-    expect(await screen.findByRole("link", { name: "Carrito (1) $7.000" })).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("gateway");
   });
 });

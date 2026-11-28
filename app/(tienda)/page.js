@@ -1,43 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { obtenerCategorias } from "@/data/categorias";
-import { obtenerProductosEnOferta } from "@/data/productos";
-import { agregarAlCarrito } from "@/data/carrito";
-import ListaProductos from "@/components/tienda/ListaProductos";
+import { obtenerServiciosActivos } from "@/data/servicios";
+import TarjetaServicio from "@/components/tienda/TarjetaServicio";
 
 export default function Home() {
-  const [categorias, setCategorias] = useState([]);
-  const [ofertas, setOfertas] = useState([]);
+  const [servicios, setServicios] = useState([]);
 
   useEffect(() => {
     async function cargarDatos() {
-      setCategorias(await obtenerCategorias());
-      const lista = await obtenerProductosEnOferta();
-      const primeras = [];
-      lista.forEach((producto) => {
-        if (primeras.length < 4) {
-          primeras.push(producto);
-        }
-      });
-      setOfertas(primeras);
+      const lista = await obtenerServiciosActivos();
+      setServicios(lista.slice(0, 4));
     }
     cargarDatos();
   }, []);
-
-  const tarjetasCategorias = [];
-  categorias.forEach((categoria) => {
-    tarjetasCategorias.push(
-      <div className="col" key={categoria.id}>
-        <Link href={"/categorias/" + categoria.id} className="categoria-enlace">
-          <div className="overflow-hidden mb-2">
-            <img src={categoria.imagen} alt="" />
-          </div>
-          <span className="titulo fs-5">{categoria.nombre}</span>
-        </Link>
-      </div>
-    );
-  });
 
   return (
     <>
@@ -45,46 +21,49 @@ export default function Home() {
         <div className="container py-5">
           <div className="col-12 col-md-8 col-lg-6">
             <h1 className="mb-3">
-              Tu corte, <span>pagado en línea</span>
+              Tu hora, <span>a un clic</span>
             </h1>
-            <p className="lead mb-4">Elige tu servicio, págalo en línea y agenda con tu número de orden.</p>
+            <p className="lead mb-4">Elige el servicio, el barbero y la hora que te acomode, y págala en línea.</p>
             <div className="d-flex flex-wrap gap-2">
-              <Link href="/productos" className="btn btn-primary btn-lg">
-                Ver servicios
+              <Link href="/agendar" className="btn btn-primary btn-lg">
+                Agendar hora
               </Link>
-              <Link href="/ofertas" className="btn btn-outline-light btn-lg">
-                Ofertas
+              <Link href="/servicios" className="btn btn-outline-light btn-lg">
+                Ver servicios
               </Link>
             </div>
           </div>
         </div>
       </section>
-      <section className="container py-5">
-        <h2 className="mb-4">Categorías</h2>
-        <div className="row row-cols-1 row-cols-sm-3 g-3 g-lg-4">
-          {tarjetasCategorias}
-        </div>
-      </section>
-      <section className="container pb-5">
-        <div className="d-flex justify-content-between align-items-end mb-4">
-          <h2 className="mb-0">En oferta esta semana</h2>
-          <Link href="/ofertas">Ver todas</Link>
-        </div>
-        <ListaProductos productos={ofertas} onAgregar={agregarAlCarrito} />
-      </section>
+      {servicios.length > 0 && (
+        <section className="container py-5">
+          <div className="d-flex justify-content-between align-items-end mb-4">
+            <h2 className="mb-0">Servicios</h2>
+            <Link href="/servicios">Ver todos</Link>
+          </div>
+          <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+            {servicios.map((servicio) => (
+              <div className="col" key={servicio.id}>
+                <TarjetaServicio servicio={servicio} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="seccion-oscura">
         <div className="container py-5">
           <div className="row align-items-center g-4">
             <div className="col-12 col-md-6">
-              <img src="/img/nosotros.jpg" alt="Interior de la Barbería R&H" className="img-fluid" />
+              <img src="/img/nosotros.jpg" alt="Interior de la Barbería R&H" className="img-fluid" width="800" height="600" />
             </div>
             <div className="col-12 col-md-6">
-              <h2 className="mb-3">La misma barbería de siempre</h2>
+              <h2 className="mb-3">Elige con quién te atiendes</h2>
               <p>
-                Los mismos barberos y los mismos cortes del local, ahora con pago en línea y cupos para toda la semana.
+                Cada barbero tiene su propio horario. Al agendar solo ves las horas que le quedan libres ese día, y la hora
+                queda confirmada cuando el pago se aprueba.
               </p>
-              <Link href="/nosotros" className="btn btn-dorado">
-                Conoce la barbería
+              <Link href="/barberos" className="btn btn-dorado">
+                Conoce a los barberos
               </Link>
             </div>
           </div>

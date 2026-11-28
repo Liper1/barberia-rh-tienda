@@ -3,22 +3,19 @@ import MenuLateral from "@/components/admin/MenuLateral";
 
 describe("MenuLateral (enlaces según el rol)", () => {
   function textosDelMenu() {
-    const textos = [];
-    screen.getAllByRole("listitem").forEach((item) => {
-      textos.push(item.textContent);
-    });
-    return textos;
+    return screen.getAllByRole("listitem").map((item) => item.textContent);
   }
 
   it("el administrador ve todas las secciones del panel", () => {
-    render(<MenuLateral sesion={{ id: 1, nombre: "Felipe", tipo: "Administrador" }} />);
+    render(<MenuLateral sesion={{ id: 1, nombre: "Felipe", rol: "ADMIN" }} />);
 
-    expect(textosDelMenu()).toEqual(["Dashboard", "Órdenes", "Servicios", "Categorías", "Usuarios", "Reportes", "Perfil"]);
+    expect(textosDelMenu()).toEqual(["Dashboard", "Citas", "Pagos", "Servicios", "Categorías", "Barberos", "Clientes"]);
+    expect(screen.getByText("Felipe (Administrador)")).toBeTruthy();
   });
 
-  it("el vendedor solo ve Órdenes y Servicios", () => {
-    render(<MenuLateral sesion={{ id: 2, nombre: "Camila", tipo: "Vendedor" }} />);
+  it("el barbero solo ve Citas, Pagos y Servicios", () => {
+    render(<MenuLateral sesion={{ id: 2, nombre: "Pedro", rol: "BARBERO", barberoId: 1 }} />);
 
-    expect(textosDelMenu()).toEqual(["Órdenes", "Servicios"]);
+    expect(textosDelMenu()).toEqual(["Citas", "Pagos", "Servicios"]);
   });
 });

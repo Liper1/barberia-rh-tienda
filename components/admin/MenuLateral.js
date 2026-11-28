@@ -2,17 +2,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { salir as cerrarSesionEnServidor } from "@/data/auth";
-import { puede } from "@/lib/permisos";
+import { puede, NOMBRE_ROL } from "@/lib/permisos";
 
-// Cada enlace se muestra solo si el rol tiene el permiso (ver lib/permisos.js)
 const ENLACES = [
   { texto: "Dashboard", ruta: "/admin", permiso: "verDashboard" },
-  { texto: "Órdenes", ruta: "/admin/ordenes", permiso: "verOrdenes" },
-  { texto: "Servicios", ruta: "/admin/productos", permiso: "verProductos" },
+  { texto: "Citas", ruta: "/admin/citas", permiso: "verCitas" },
+  { texto: "Pagos", ruta: "/admin/pagos", permiso: "verPagos" },
+  { texto: "Servicios", ruta: "/admin/servicios", permiso: "verServicios" },
   { texto: "Categorías", ruta: "/admin/categorias", permiso: "gestionarCategorias" },
-  { texto: "Usuarios", ruta: "/admin/usuarios", permiso: "gestionarUsuarios" },
-  { texto: "Reportes", ruta: "/admin/reportes", permiso: "verReportes" },
-  { texto: "Perfil", ruta: "/admin/perfil", permiso: "verPerfil" },
+  { texto: "Barberos", ruta: "/admin/barberos", permiso: "gestionarBarberos" },
+  { texto: "Clientes", ruta: "/admin/clientes", permiso: "verClientes" },
 ];
 
 export default function MenuLateral({ sesion }) {
@@ -52,12 +51,12 @@ export default function MenuLateral({ sesion }) {
         </div>
         <div className={abierto ? "mt-3" : "d-none d-lg-block"}>
           <p className="small mb-2">
-            {sesion.nombre} ({sesion.tipo})
+            {sesion.nombre} ({NOMBRE_ROL[sesion.rol] || sesion.rol})
           </p>
           <ul className="nav nav-pills flex-column gap-1">{items}</ul>
           <hr />
           <Link href="/" className="nav-link text-white px-3">
-            Ir a la tienda
+            Ir al sitio
           </Link>
           <button type="button" className="btn btn-outline-light btn-sm mt-2 ms-3" onClick={salir}>
             Cerrar sesión

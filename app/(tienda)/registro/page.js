@@ -4,21 +4,14 @@ import { limpiarRun } from "@/lib/validaciones";
 import { registrarCliente, iniciarSesion, rutaDeVuelta } from "@/data/auth";
 import FormularioRegistro from "@/components/tienda/FormularioRegistro";
 
+function rutConGuion(rut) {
+  const limpio = limpiarRun(rut);
+  return limpio.slice(0, -1) + "-" + limpio.slice(-1);
+}
+
 export default function Registro() {
-  // Devuelve null si todo resultó, o el error del backend para mostrarlo en el formulario
   async function registrar(datos) {
-    // El backend revisa que el correo y el RUN no estén repetidos (responde 409 con el mensaje)
-    const resultado = await registrarCliente({
-      run: limpiarRun(datos.run),
-      nombre: datos.nombre,
-      apellidos: datos.apellidos,
-      correo: datos.correo.trim().toLowerCase(),
-      clave: datos.clave,
-      fechaNacimiento: datos.fechaNacimiento === "" ? null : datos.fechaNacimiento,
-      region: datos.region,
-      comuna: datos.comuna,
-      direccion: datos.direccion,
-    });
+    const resultado = await registrarCliente({ ...datos, rut: rutConGuion(datos.rut) });
     if (!resultado.ok) {
       return resultado;
     }
@@ -27,7 +20,7 @@ export default function Registro() {
       return login;
     }
     const volver = rutaDeVuelta(new URLSearchParams(window.location.search).get("volver"));
-    window.location.href = volver !== null ? volver : "/";
+    window.location.href = volver !== null ? volver : "/mis-horas";
     return null;
   }
 

@@ -1,41 +1,39 @@
 import { puede, inicioDelPanel } from "@/lib/permisos";
 
 describe("lib/permisos.js (qué ve cada rol)", () => {
-  const admin = { id: 1, tipo: "Administrador" };
-  const vendedor = { id: 2, tipo: "Vendedor" };
-  const cliente = { id: 3, tipo: "Cliente" };
+  const admin = { id: 1, rol: "ADMIN" };
+  const barbero = { id: 2, rol: "BARBERO", barberoId: 1 };
+  const cliente = { id: 3, rol: "CLIENTE", clienteId: 1 };
 
-  it("el Administrador puede todo", () => {
-    const acciones = ["verPanel", "verDashboard", "verPerfil", "verOrdenes", "cambiarEstadoOrden", "verProductos", "editarProductos",
-      "verCriticos", "verReportes", "gestionarCategorias", "gestionarUsuarios", "comprar"];
+  it("el ADMIN puede todo el panel", () => {
+    const acciones = ["verPanel", "verDashboard", "verCitas", "cambiarEstadoCita", "verPagos", "verServicios", "editarServicios",
+      "gestionarCategorias", "gestionarBarberos", "verClientes"];
     acciones.forEach((accion) => {
       expect(puede(admin, accion)).withContext(accion).toBeTrue();
     });
     expect(inicioDelPanel(admin)).toBe("/admin");
   });
 
-  it("el Vendedor solo ve órdenes y servicios (lista y detalle)", () => {
-    expect(puede(vendedor, "verPanel")).toBeTrue();
-    expect(puede(vendedor, "verOrdenes")).toBeTrue();
-    expect(puede(vendedor, "verProductos")).toBeTrue();
-
-    const prohibidas = ["verDashboard", "verPerfil", "cambiarEstadoOrden", "editarProductos", "verCriticos", "verReportes",
-      "gestionarCategorias", "gestionarUsuarios", "comprar"];
-    prohibidas.forEach((accion) => {
-      expect(puede(vendedor, accion)).withContext(accion).toBeFalse();
+  it("el BARBERO solo ve citas, pagos y servicios, sin editar", () => {
+    ["verPanel", "verCitas", "verPagos", "verServicios"].forEach((accion) => {
+      expect(puede(barbero, accion)).withContext(accion).toBeTrue();
     });
-    expect(inicioDelPanel(vendedor)).toBe("/admin/ordenes");
+    ["verDashboard", "cambiarEstadoCita", "editarServicios", "gestionarCategorias", "gestionarBarberos", "verClientes", "agendar"].forEach((accion) => {
+      expect(puede(barbero, accion)).withContext(accion).toBeFalse();
+    });
+    expect(inicioDelPanel(barbero)).toBe("/admin/citas");
   });
 
-  it("el Cliente solo compra en la tienda y no entra al panel", () => {
-    expect(puede(cliente, "comprar")).toBeTrue();
+  it("el CLIENTE agenda y ve sus horas, pero no entra al panel", () => {
+    expect(puede(cliente, "agendar")).toBeTrue();
+    expect(puede(cliente, "verMisHoras")).toBeTrue();
     expect(puede(cliente, "verPanel")).toBeFalse();
-    expect(puede(cliente, "verOrdenes")).toBeFalse();
+    expect(puede(cliente, "verCitas")).toBeFalse();
   });
 
-  it("sin sesión o con un tipo desconocido no se puede nada", () => {
-    expect(puede(null, "comprar")).toBeFalse();
-    expect(puede({ tipo: "Hacker" }, "verPanel")).toBeFalse();
+  it("sin sesión o con un rol desconocido no se puede nada", () => {
+    expect(puede(null, "agendar")).toBeFalse();
+    expect(puede({ rol: "VENDEDOR" }, "verPanel")).toBeFalse();
     expect(puede(admin, "accionQueNoExiste")).toBeFalse();
   });
 });

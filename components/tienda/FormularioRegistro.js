@@ -5,59 +5,62 @@ import { textoDelError, erroresPorCampo } from "@/data/api";
 import Campo from "./Campo";
 import Boton from "./Boton";
 import MensajeError from "./MensajeError";
-import SelectorRegionComuna from "./SelectorRegionComuna";
 
 export default function FormularioRegistro({ onRegistrar }) {
   const [datos, setDatos] = useState({
-    run: "",
-    nombre: "",
+    rut: "",
+    nombres: "",
     apellidos: "",
+    telefono: "",
     correo: "",
     clave: "",
     confirmarClave: "",
-    fechaNacimiento: "",
-    region: "",
-    comuna: "",
-    direccion: "",
   });
   const [errores, setErrores] = useState({});
   const [mensaje, setMensaje] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   function cambiarCampo(nombre, valor) {
-    if (nombre === "region") {
-      setDatos({ ...datos, region: valor, comuna: "" });
-    } else {
-      setDatos({ ...datos, [nombre]: valor });
-    }
+    setDatos({ ...datos, [nombre]: valor });
   }
 
   async function enviar(e) {
     e.preventDefault();
     const nuevosErrores = validarRegistro(datos);
     setErrores(nuevosErrores);
-    if (Object.keys(nuevosErrores).length === 0) {
-      // onRegistrar devuelve null si resultó, o el error del backend ({ mensaje, errores })
-      const error = await onRegistrar(datos);
-      if (error) {
-        setMensaje(textoDelError(error));
-        setErrores(erroresPorCampo(error));
-      }
+    setMensaje("");
+    if (Object.keys(nuevosErrores).length > 0) {
+      return;
+    }
+    setEnviando(true);
+    const error = await onRegistrar(datos);
+    setEnviando(false);
+    if (error) {
+      setMensaje(textoDelError(error));
+      setErrores(erroresPorCampo(error));
     }
   }
 
   return (
     <form onSubmit={enviar} noValidate>
       <MensajeError mensaje={mensaje} />
-      <Campo etiqueta="RUN" nombre="run" valor={datos.run} onChange={cambiarCampo} error={errores.run} placeholder="Sin puntos ni guion" />
+      <Campo etiqueta="RUT" nombre="rut" valor={datos.rut} onChange={cambiarCampo} error={errores.rut} placeholder="Ej: 12345678-5" />
       <div className="row">
         <div className="col-12 col-md-6">
-          <Campo etiqueta="Nombre" nombre="nombre" valor={datos.nombre} onChange={cambiarCampo} error={errores.nombre} />
+          <Campo etiqueta="Nombres" nombre="nombres" valor={datos.nombres} onChange={cambiarCampo} error={errores.nombres} />
         </div>
         <div className="col-12 col-md-6">
           <Campo etiqueta="Apellidos" nombre="apellidos" valor={datos.apellidos} onChange={cambiarCampo} error={errores.apellidos} />
         </div>
       </div>
-      <Campo etiqueta="Correo" nombre="correo" tipo="email" valor={datos.correo} onChange={cambiarCampo} error={errores.correo} />
+      <div className="row">
+        <div className="col-12 col-md-6">
+          <Campo etiqueta="Teléfono" nombre="telefono" tipo="tel" valor={datos.telefono} onChange={cambiarCampo} error={errores.telefono} placeholder="+56912345678" />
+        </div>
+        <div className="col-12 col-md-6">
+          <Campo etiqueta="Correo" nombre="correo" tipo="email" valor={datos.correo} onChange={cambiarCampo} error={errores.correo} />
+        </div>
+      </div>
       <div className="row">
         <div className="col-12 col-md-6">
           <Campo etiqueta="Contraseña" nombre="clave" tipo="password" valor={datos.clave} onChange={cambiarCampo} error={errores.clave} />
@@ -66,16 +69,7 @@ export default function FormularioRegistro({ onRegistrar }) {
           <Campo etiqueta="Repetir contraseña" nombre="confirmarClave" tipo="password" valor={datos.confirmarClave} onChange={cambiarCampo} error={errores.confirmarClave} />
         </div>
       </div>
-      <Campo etiqueta="Fecha de nacimiento (opcional)" nombre="fechaNacimiento" tipo="date" valor={datos.fechaNacimiento} onChange={cambiarCampo} />
-      <SelectorRegionComuna
-        region={datos.region}
-        comuna={datos.comuna}
-        errorRegion={errores.region}
-        errorComuna={errores.comuna}
-        onChange={cambiarCampo}
-      />
-      <Campo etiqueta="Dirección" nombre="direccion" valor={datos.direccion} onChange={cambiarCampo} error={errores.direccion} />
-      <Boton etiqueta="Crear cuenta" tipo="submit" />
+      <Boton etiqueta={enviando ? "Creando cuenta…" : "Crear cuenta"} tipo="submit" deshabilitado={enviando} />
     </form>
   );
 }

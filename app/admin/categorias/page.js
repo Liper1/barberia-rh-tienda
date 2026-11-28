@@ -1,17 +1,14 @@
-import ListaCategorias from "@/components/admin/ListaCategorias";
-import AvisoPanel from "@/components/admin/AvisoPanel";
+import GestionCategorias from "@/components/admin/GestionCategorias";
 import SoloAdministrador from "@/components/admin/SoloAdministrador";
 
 export const metadata = { title: "Categorías | Panel R&H" };
 
 export const instant = false;
 
-export default async function PaginaCategorias({ searchParams }) {
-  const { aviso } = await searchParams;
+export default function PaginaGestionCategorias() {
   return (
     <SoloAdministrador accion="gestionarCategorias">
-      <AvisoPanel aviso={aviso} />
-      <ListaCategorias />
+      <GestionCategorias />
     </SoloAdministrador>
   );
 }

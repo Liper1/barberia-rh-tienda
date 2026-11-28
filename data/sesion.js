@@ -1,7 +1,5 @@
 import { puede } from "@/lib/permisos";
 
-// La sesión se guarda en el localStorage del navegador, así se mantiene al recargar.
-// Se guardan los dos tokens y los datos básicos del usuario. Nunca la contraseña.
 const CLAVE_ACCESS = "accessToken";
 const CLAVE_REFRESH = "refreshToken";
 const CLAVE_USUARIO = "usuario";
@@ -10,15 +8,29 @@ function avisarCambioSesion() {
   window.dispatchEvent(new Event("cambio-sesion"));
 }
 
-// Recibe la respuesta de auth/login o auth/refresh: { accessToken, refreshToken, usuario }
+function numeroONulo(valor) {
+  return valor === undefined || valor === null ? null : Number(valor);
+}
+
+export function datosDeSesion(usuario, accessToken) {
+  const payload = leerPayload(accessToken) || {};
+  const datos = usuario || {};
+  return {
+    id: numeroONulo(datos.id),
+    nombre: datos.nombre || datos.nombres || "",
+    correo: datos.correo || payload.sub || "",
+    rol: String(datos.rol || payload.rol || "").toUpperCase(),
+    clienteId: numeroONulo(datos.clienteId !== undefined ? datos.clienteId : payload.clienteId),
+    barberoId: numeroONulo(datos.barberoId !== undefined ? datos.barberoId : payload.barberoId),
+  };
+}
+
 export function guardarSesion(respuesta) {
-  const usuario = respuesta.usuario;
   localStorage.setItem(CLAVE_ACCESS, respuesta.accessToken);
-  localStorage.setItem(CLAVE_REFRESH, respuesta.refreshToken);
-  localStorage.setItem(
-    CLAVE_USUARIO,
-    JSON.stringify({ id: usuario.id, nombre: usuario.nombre, apellidos: usuario.apellidos, correo: usuario.correo, tipo: usuario.tipo })
-  );
+  if (respuesta.refreshToken) {
+    localStorage.setItem(CLAVE_REFRESH, respuesta.refreshToken);
+  }
+  localStorage.setItem(CLAVE_USUARIO, JSON.stringify(datosDeSesion(respuesta.usuario, respuesta.accessToken)));
   avisarCambioSesion();
 }
 
@@ -33,7 +45,6 @@ export function cerrarSesion() {
   avisarCambioSesion();
 }
 
-// Lee el "payload" (la parte del medio) de un JWT. No revisa la firma: eso lo hace el backend.
 export function leerPayload(token) {
   try {
     const parte = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -43,14 +54,20 @@ export function leerPayload(token) {
   }
 }
 
-// Un token está vencido si su "exp" (segundos desde 1970) ya pasó.
-// Se dejan 10 segundos de margen para que no venza en medio de la petición.
 export function tokenVencido(token) {
   const payload = leerPayload(token);
   if (payload === null || !payload.exp) {
     return true;
   }
   return payload.exp * 1000 <= Date.now() + 10000;
+}
+
+function refreshVencido(refresh) {
+  const payload = leerPayload(refresh);
+  if (payload === null || !payload.exp) {
+    return false;
+  }
+  return payload.exp * 1000 <= Date.now();
 }
 
 export function obtenerAccessToken() {
@@ -61,15 +78,15 @@ export function obtenerRefreshToken() {
   return localStorage.getItem(CLAVE_REFRESH);
 }
 
-// Devuelve { id, nombre, apellidos, correo, tipo } o null si no hay sesión.
-// Si el refresh token ya venció, la sesión no se puede renovar y se borra.
 export function obtenerSesion() {
   if (typeof window === "undefined") {
     return null;
   }
   const texto = localStorage.getItem(CLAVE_USUARIO);
   const refresh = obtenerRefreshToken();
-  if (texto === null || refresh === null || tokenVencido(refresh)) {
+  const access = obtenerAccessToken();
+  const sigueValida = refresh !== null ? !refreshVencido(refresh) : access !== null && !tokenVencido(access);
+  if (texto === null || !sigueValida) {
     borrarDatos();
     return null;
   }
@@ -79,19 +96,6 @@ export function obtenerSesion() {
     borrarDatos();
     return null;
   }
-}
-
-// Si el usuario conectado edita sus propios datos, se actualiza el nombre en la barra
-export function actualizarSesionDeUsuario(usuario) {
-  const sesion = obtenerSesion();
-  if (sesion === null || sesion.id !== usuario.id) {
-    return;
-  }
-  localStorage.setItem(
-    CLAVE_USUARIO,
-    JSON.stringify({ id: usuario.id, nombre: usuario.nombre, apellidos: usuario.apellidos, correo: usuario.correo, tipo: usuario.tipo })
-  );
-  avisarCambioSesion();
 }
 
 export function puedeEntrarAlPanel(sesion) {
