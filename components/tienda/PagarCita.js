@@ -131,7 +131,7 @@ export default function PagarCita({ id }) {
   }
 
   return (
-    <div className="row g-5">
+    <div className="row g-4 g-lg-5">
       <div className="col-12 col-lg-5 order-lg-2">{resumen}</div>
       <form className="col-12 col-lg-7" onSubmit={pagar} noValidate>
         <MensajeError mensaje={error} />

@@ -29,7 +29,7 @@ export default function ListaBarberosPublica() {
   }
 
   return (
-    <div className="row g-5">
+    <div className="row g-4 g-lg-5">
       {barberos.map((barbero, i) => {
         const horarios = [...barbero.horarios].sort((a, b) => DIAS.indexOf(a.diaSemana) - DIAS.indexOf(b.diaSemana));
         return (

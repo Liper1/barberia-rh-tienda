@@ -80,7 +80,7 @@ export default function FormularioBarbero({ id, aviso }) {
   }
 
   return (
-    <div className="row g-5">
+    <div className="row g-4 g-lg-5">
       <form className="col-12 col-xl-6" onSubmit={guardar} noValidate>
         <AvisoPanel aviso={aviso} />
         <h1 className="h3 mb-3">{id ? "Editar barbero" : "Nuevo barbero"}</h1>

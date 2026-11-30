@@ -109,7 +109,7 @@ export default function Agendar() {
   const listo = servicio !== null && barbero !== null && eleccion.fecha !== "" && horaValida;
 
   return (
-    <div className="row g-5">
+    <div className="row g-4 g-lg-5">
       <div className="col-12 col-lg-8">
         <h2 className="h4 mb-3">1. Servicio</h2>
         <select
